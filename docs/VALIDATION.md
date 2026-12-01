@@ -2,6 +2,19 @@
 
 ## Executed 2026-12-02
 
+- In-app Chromium confirmed the left control panel and right scope view at
+  desktop width and the view above the controls at a 390 px viewport.
+  The Anatomy labels button hides and restores location and fork names.
+  A paired phone browser tab received the labels and could toggle them
+  independently. Physical phones were outside this check.
+
+- The original Render deployment loaded in Chromium. In the local update,
+  confirmed the wall at the simulated pharyngeal fork and navigated into
+  the esophagus, back to the pharynx, and into the larynx and trachea. Mesh
+  tests on representative overlaps and the prototype control-point
+  centerlines check closure and edge winding. The rendering update awaits
+  a separate deploy.
+
 - On the Mac, verified the local HTTPS CLI using a temporary certificate
   trusted by the test client. The staged runtime files served both pages and
   JavaScript, exchanged a six-digit pairing code, and relayed motion and view

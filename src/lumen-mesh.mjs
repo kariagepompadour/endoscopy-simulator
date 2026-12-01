@@ -1,0 +1,126 @@
+// All cubes use the same body diagonal, so tetrahedra agree on shared faces.
+const tetrahedra = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7],
+  [0, 6, 4, 7], [0, 4, 5, 7], [0, 5, 1, 7]];
+
+export function buildLumenMesh(paths, step = 0.65) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const {points, radius} of paths) {
+    for (const point of points) {
+      for (let axis = 0; axis < 3; axis++) {
+        min[axis] = Math.min(min[axis], point[axis] - radius - 2 * step);
+        max[axis] = Math.max(max[axis], point[axis] + radius + 2 * step);
+      }
+    }
+  }
+  const [nx, ny, nz] = max.map((end, axis) => 1 + Math.ceil((end - min[axis]) / step));
+  const plane = nx * ny, count = plane * nz;
+  const fields = {};
+  for (const group of ['shared', 'airway', 'digestive']) {
+    fields[group] = new Float32Array(count);
+    fields[group].fill(2 * step);
+  }
+  const centers = {airway: new Float32Array(count), digestive: new Float32Array(count)};
+  centers.airway.fill(Infinity);
+  centers.digestive.fill(Infinity);
+  const gridIndex = (x, y, z) => x + nx * y + plane * z;
+
+  // A capsule around each short centerline span contributes to a single
+  // inside/outside field. The minimum removes all interior overlap surfaces.
+  for (const {points, radius, group = 'shared'} of paths) {
+    const field = fields[group], center = centers[group];
+    const band = radius + 2 * step;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i], delta = b.map((v, axis) => v - a[axis]);
+      const [dx, dy, dz] = delta, lengthSquared = dx * dx + dy * dy + dz * dz;
+      if (lengthSquared === 0) continue;
+      const low = a.map((v, axis) => Math.ceil((Math.min(v, b[axis]) - band - min[axis]) / step));
+      const high = a.map((v, axis) => Math.floor((Math.max(v, b[axis]) + band - min[axis]) / step));
+      for (let z = low[2]; z <= high[2]; z++) {
+        const pz = min[2] + z * step - a[2];
+        for (let y = low[1]; y <= high[1]; y++) {
+          const py = min[1] + y * step - a[1];
+          for (let x = low[0]; x <= high[0]; x++) {
+            const px = min[0] + x * step - a[0];
+            const t = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / lengthSquared));
+            const distance = Math.hypot(px - t * dx, py - t * dy, pz - t * dz);
+            const id = gridIndex(x, y, z);
+            field[id] = Math.min(field[id], distance - radius);
+            if (center) center[id] = Math.min(center[id], distance);
+          }
+        }
+      }
+    }
+  }
+
+  const field = fields.shared;
+  for (let id = 0; id < count; id++) {
+    let air = fields.airway[id], gi = fields.digestive[id];
+    if (air < step && gi < step) {
+      // Nearby synthetic routes can overlap elsewhere (e.g. bronchi and
+      // stomach). Keep a wall between their nearest centerlines. The shared
+      // pharynx still forms the intentional connection.
+      const towardAir = (centers.digestive[id] - centers.airway[id]) / 2;
+      const wall = step * 1.5;
+      const airLimit = Math.min(wall - towardAir, step - gi);
+      const giLimit = Math.min(wall + towardAir, step - air);
+      air = Math.max(air, airLimit);
+      gi = Math.max(gi, giLimit);
+    }
+    field[id] = Math.min(field[id], air, gi);
+  }
+
+  const vertices = [], indices = [], edges = new Map();
+  const corners = [0, 1, nx, nx + 1, plane, plane + 1, plane + nx, plane + nx + 1];
+  const position = id => [min[0] + id % nx * step, min[1] + Math.floor(id / nx) % ny * step,
+    min[2] + Math.floor(id / plane) * step];
+  const awayFromZero = value => value < 0 ? Math.min(-1e-4, value) : Math.max(1e-4, value);
+  function intersection(a, b) {
+    const key = Math.min(a, b) * count + Math.max(a, b);
+    if (edges.has(key)) return edges.get(key);
+    // Keep level-set vertices off exact lattice corners to avoid collapsed faces.
+    const va = awayFromZero(field[a]), vb = awayFromZero(field[b]);
+    const t = va / (va - vb), p = position(a), q = position(b);
+    const index = vertices.length / 3;
+    vertices.push(...p.map((v, axis) => v + t * (q[axis] - v)));
+    edges.set(key, index);
+    return index;
+  }
+  function face(a, b, c, outward) {
+    const x = vertices[b * 3] - vertices[a * 3], y = vertices[b * 3 + 1] - vertices[a * 3 + 1];
+    const z = vertices[b * 3 + 2] - vertices[a * 3 + 2];
+    const u = vertices[c * 3] - vertices[a * 3], v = vertices[c * 3 + 1] - vertices[a * 3 + 1];
+    const w = vertices[c * 3 + 2] - vertices[a * 3 + 2];
+    const dot = (y * w - z * v) * outward[0] + (z * u - x * w) * outward[1] + (x * v - y * u) * outward[2];
+    if (dot > 0) indices.push(a, b, c);
+    else indices.push(a, c, b);
+  }
+  for (let z = 0; z < nz - 1; z++) {
+    for (let y = 0; y < ny - 1; y++) {
+      for (let x = 0; x < nx - 1; x++) {
+        const base = gridIndex(x, y, z);
+        let mask = 0;
+        for (let i = 0; i < 8; i++) if (field[base + corners[i]] < 0) mask |= 1 << i;
+        if (mask === 0 || mask === 255) continue;
+        for (const tetra of tetrahedra) {
+          const inside = [], outside = [];
+          for (const corner of tetra) ((mask & 1 << corner) ? inside : outside).push(base + corners[corner]);
+          if (!inside.length || !outside.length) continue;
+          const a = position(inside[0]);
+          const outward = position(outside[0]).map((v, axis) => v - a[axis]);
+          if (inside.length === 2) {
+            const [i, j] = inside, [k, l] = outside;
+            const p = intersection(i, k), q = intersection(i, l);
+            const r = intersection(j, l), s = intersection(j, k);
+            face(p, q, r, outward);
+            face(p, r, s, outward);
+          } else {
+            const [one, others] = inside.length === 1 ? [inside[0], outside] : [outside[0], inside];
+            const [p, q, r] = others.map(node => intersection(one, node));
+            face(p, q, r, outward);
+          }
+        }
+      }
+    }
+  }
+  return {vertices: new Float32Array(vertices), indices: new Uint32Array(indices)};
+}

@@ -2,7 +2,7 @@ export const provenance={kind:'procedural-unvalidated',source:'Original syntheti
 const p=(x,y,z)=>[x,y,z];
 export const segments={
  oral:{label:{en:'Oral cavity',ja:'口腔'},r:5.2,points:[p(0,0,8),p(0,0,0),p(0,-1,-10),p(0,-2,-18)],next:['pharynx']},
- pharynx:{label:{en:'Oropharynx',ja:'中咽頭'},r:5.8,points:[p(0,-2,-18),p(0,-2,-26),p(0,-1,-34)],next:['esophagus','larynx']},
+ pharynx:{label:{en:'Pharynx (synthetic)',ja:'咽頭（合成）'},r:5.8,points:[p(0,-2,-18),p(0,-2,-26),p(0,-1,-34)],next:['esophagus','larynx']},
  esophagus:{label:{en:'Esophagus',ja:'食道'},r:3.2,points:[p(0,-1,-34),p(0,-5,-44),p(-1,-8,-62),p(0,-9,-82)],next:['cardia']},
  cardia:{label:{en:'Cardia',ja:'噴門'},r:4.5,points:[p(0,-9,-82),p(2,-10,-90),p(6,-9,-96)],next:['stomach']},
  stomach:{label:{en:'Stomach (synthetic)',ja:'胃（合成）'},r:10.5,points:[p(6,-9,-96),p(13,-3,-101),p(14,-12,-113),p(8,-19,-126),p(1,-18,-139),p(-2,-13,-149)],next:['pylorus']},

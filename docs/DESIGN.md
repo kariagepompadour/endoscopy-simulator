@@ -10,12 +10,13 @@ explicit `procedural-unvalidated` provenance record. A later builder may replace
 these with optimized glTF surfaces generated from selected CT masks while
 keeping controls and education state independent.
 
-The renderer makes inward-facing TubeGeometry surfaces, uses a 96° camera and a
-camera-mounted PointLight. Motion is constrained to the active Catmull-Rom
-centerline. This guarantees no wall penetration but is not a physical collision
-model and cannot yet model loop formation, shaft-wall friction or realistic
-tip deflection. Geometry overlap provides continuous visual junctions; unioned,
-watertight bifurcations remain Phase 1 work.
+The renderer uses a 96° camera and a camera-mounted PointLight. It samples
+the Catmull-Rom centerlines to construct a single interior wall surface from
+the union of capsule volumes. A partition keeps the airway and digestive
+volumes separate where they approach each other downstream of the shared
+pharynx. The modeled terminals are closed. Motion follows the centerline.
+Physical wall contact, loop formation, friction, and tip deflection remain
+outside the prototype. The shape is procedural and awaits anatomical review.
 
 The PC measures insertion along the Three.js centerline in model units.
 The navigation module spends the remaining input distance on the selected

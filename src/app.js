@@ -3,6 +3,7 @@ import {segments,gastric22,gastricRegion} from './anatomy.js';
 import {lang,t,setLanguage} from './i18n.js';
 import {descendants,entryWarning,recordProgress,startAttempt,targets} from './learning.mjs';
 import {initialPosition,moveAlongRoute,selectBranch} from './navigation.mjs';
+import {buildLumenMesh} from './lumen-mesh.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
 setLanguage(lang);
@@ -17,13 +18,20 @@ class ScopeView{
     this.canvas=canvas;this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x150506);this.scene.fog=new THREE.FogExp2(0x26080a,.018);
     this.camera=new THREE.PerspectiveCamera(96,1,.12,75);this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     const wet=new THREE.MeshPhysicalMaterial({color:0xb44149,roughness:.38,metalness:0,clearcoat:.65,clearcoatRoughness:.2,side:THREE.BackSide});
-    const airway=new THREE.MeshPhysicalMaterial({color:0xb95e62,roughness:.44,clearcoat:.45,side:THREE.BackSide});
     this.curves={};this.lengths={};
+    const paths=[];
     for(const [id,s] of Object.entries(segments)){
       const curve=new THREE.CatmullRomCurve3(s.points.map(v=>new THREE.Vector3(...v)),false,'catmullrom',.45);this.curves[id]=curve;
       this.lengths[id]=curve.getLength();
-      const geo=new THREE.TubeGeometry(curve,Math.max(12,s.points.length*12),s.r,24,false);const mesh=new THREE.Mesh(geo,s.ring?airway:wet);this.scene.add(mesh);
+      const group=airway.has(id)?'airway':digestive.has(id)?'digestive':'shared';
+      paths.push({points:curve.getSpacedPoints(Math.ceil(this.lengths[id])).map(point=>point.toArray()),radius:s.r,group});
     }
+    const {vertices,indices}=buildLumenMesh(paths);
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
+    geometry.setIndex(new THREE.BufferAttribute(indices,1));
+    geometry.computeVertexNormals();
+    this.scene.add(new THREE.Mesh(geometry,wet));
     this.light=new THREE.PointLight(0xffe2c2,95,38,1.7);this.camera.add(this.light);this.scene.add(this.camera);
     this.scene.add(new THREE.HemisphereLight(0x502b34,0x080204,.25));this.resize();
     new ResizeObserver(()=>this.resize()).observe(canvas);
@@ -59,14 +67,9 @@ function move(amount){
   updateUI();
 }
 function updateUI(){
-  if(!$('location'))return;$('location').textContent=state.guide?label(state.segment):'—';$('depthValue').textContent=state.depth.toFixed(1);$('bendX').textContent=`${Math.round(state.bendX)}°`;$('bendY').textContent=`${Math.round(state.bendY)}°`;$('roll').textContent=`${Math.round(state.roll)}°`;
+  updateAnatomyLabels('anatomyNames','location','branch');
+  $('depthValue').textContent=state.depth.toFixed(1);$('bendX').textContent=`${Math.round(state.bendX)}°`;$('bendY').textContent=`${Math.round(state.bendY)}°`;$('roll').textContent=`${Math.round(state.roll)}°`;
   $('modeLabel').textContent=t(state.mode);
-  const fork=segments[state.segment].next.length>1&&state.u>.72;
-  $('branch').hidden=!fork;
-  const branchText=fork&&state.guide
-    ? `${t('branchSelected')} ${label(chooseNext(state.segment,segments[state.segment].next))}`
-    : fork ? t('branch') : '';
-  if($('branch').textContent!==branchText)$('branch').textContent=branchText;
   const warning=entryWarning(state.segment,state.mode,state.attempt.target,airway,digestive);
   $('warning').hidden=!warning;
   $('warning').textContent=warning?t(warning):'';
@@ -75,6 +78,27 @@ function updateUI(){
   if($('trainingResult').textContent!==result)$('trainingResult').textContent=result;
   const done=state.observedG.size;$('progressBar').style.width=`${done/22*100}%`;$('progressText').textContent=`${done} / 22`;
   document.querySelectorAll('#gastricList li').forEach(li=>li.classList.toggle('done',state.observedG.has(li.dataset.code)));
+}
+function updateAnatomyLabels(buttonId,locationId,branchId){
+  $(buttonId).setAttribute('aria-pressed',String(state.guide));
+  $(locationId).hidden=!state.guide;
+  const locationText=state.guide?label(state.segment):'';
+  if($(locationId).textContent!==locationText)$(locationId).textContent=locationText;
+
+  const choices=segments[state.segment].next;
+  const fork=choices.length>1&&state.u>.72;
+  $(branchId).hidden=!fork;
+  const branchText=fork&&state.guide
+    ? `${t('branchSelected')} ${label(chooseNext(state.segment,choices))}`
+    : fork ? t('branch') : '';
+  if($(branchId).textContent!==branchText)$(branchId).textContent=branchText;
+}
+
+function bindAnatomyToggle(buttonId,refresh){
+  $(buttonId).onclick=()=>{
+    state.guide=!state.guide;
+    refresh();
+  };
 }
 function populateLists(){
   $('gastricList').innerHTML='';for(const code of gastric22){const li=document.createElement('li');li.dataset.code=code;li.textContent=`${code} — ${gastricRegion[code][lang]}`;$('gastricList').append(li)}
@@ -87,7 +111,7 @@ function reset(){Object.assign(state,initialPosition(),{bendX:0,bendY:0,roll:0,a
 function bindControls(){
   $('language').onclick=()=>setLanguage(lang==='en'?'ja':'en');window.addEventListener('languagechange',()=>{populateLists();updateUI()});$('reset').onclick=reset;
   for(const [id,key] of [['steerX','bendX'],['steerY','bendY'],['axisRoll','roll']])$(id).oninput=e=>{state[key]=+e.target.value;updateUI()};
-  $('guide').onchange=e=>{state.guide=e.target.checked;updateUI()};
+  bindAnatomyToggle('anatomyNames',updateUI);
   $('learningMode').onchange=e=>{state.mode=e.target.value;if(state.mode==='training')reset();else updateUI()};
   $('trainingTarget').onchange=e=>{state.attempt=startAttempt(e.target.value);reset()};
   const hold=(el,dir)=>{el.onpointerdown=()=>advanceHeld=dir;for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>advanceHeld=0)};hold($('advance'),1);hold($('withdraw'),-1);
@@ -230,6 +254,9 @@ async function phoneMode(){
   const view=new ScopeView($('phoneScope')),params=new URLSearchParams(location.search);
   const sid=encodeURIComponent(params.get('sid')||''),pairToken=new URLSearchParams(location.hash.slice(1)).get('token');
   let probeToken=null,seq=0,zeroSeq=0,sample=null,neutral=null;
+  const updatePhoneLabels=()=>updateAnatomyLabels('phoneAnatomyNames','phoneLocation','phoneBranch');
+  bindAnatomyToggle('phoneAnatomyNames',updatePhoneLabels);
+  updatePhoneLabels();
 
   function resetZero(){
     if(!sample)return;
@@ -270,7 +297,10 @@ async function phoneMode(){
     if(!probeToken)return false;
     try{
       const d=await api(`state?sid=${sid}`,{token:probeToken});
-      if(d.state_active&&segments[d.segment])Object.assign(state,d);
+      if(d.state_active&&segments[d.segment]){
+        Object.assign(state,d);
+        updatePhoneLabels();
+      }
       status('phoneStatus',d.state_active?'mirrorLive':'mirrorWaiting');
     }catch(error){return connectionError(error)}
   }

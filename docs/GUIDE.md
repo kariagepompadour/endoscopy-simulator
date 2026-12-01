@@ -7,7 +7,7 @@
 3. Use arrow keys, sliders, or a paired phone to steer. Q/E rotates the shaft.
 4. At the pharynx, upward steering selects the laryngeal route; a neutral/down
    direction selects the esophagus. Later airway forks use lateral steering.
-   With the anatomical guide enabled, the fork message previews the branch
+   With **Anatomy labels** enabled, the fork message previews the branch
    selected by your current steering.
 5. Use **Reset neutral pose** whenever the phone is moved to a new holding pose.
 6. Free exploration permits either lumen. Entering the larynx displays an
@@ -28,7 +28,10 @@ Fresh data resumes within the current pairing. If the phone asks for a new
 QR code, reopen the pairing dialog and use **Disconnect phone and create a
 new QR code** when that button is shown.
 
-Hide the anatomical guide to remove location and branch labels. Green checklist entries were encountered
+On a wide PC screen, the controls are to the left of the view. On narrow
+screens, the view comes first and the controls follow below it.
+Use **Anatomy labels** at the top of the controls or beneath the phone view to show or
+hide location and branch names on that device. Green checklist entries were encountered
 by the prototype's position rule; they are not evidence of adequate clinical
 inspection. The 22-site labels follow GastroHUN codes, while view direction,
 adequacy and retroflex mechanics are not yet validated.

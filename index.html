@@ -31,6 +31,7 @@
       <aside>
         <section class="panel accent">
           <div class="panel-title"><h2 data-i18n="controls"></h2><span class="pill" data-i18n="prototype"></span></div>
+          <button id="anatomyNames" class="wide anatomy-toggle" type="button" aria-pressed="true" aria-controls="location branch" data-i18n="anatomyLabels"></button>
           <p data-i18n="controlHelp"></p>
           <div class="control-grid">
             <button id="advance" data-i18n="advance"></button><button id="withdraw" data-i18n="withdraw"></button>
@@ -48,7 +49,6 @@
             <label><span data-i18n="trainingTarget"></span><select id="trainingTarget"></select></label>
             <p id="trainingResult" role="status"></p>
           </div>
-          <label class="toggle"><input id="guide" type="checkbox" checked><span data-i18n="guide"></span></label>
           <div class="progress"><i id="progressBar"></i></div><div id="progressText">0 / 22</div>
           <details open><summary data-i18n="gastric22"></summary><ol id="gastricList" class="checklist"></ol></details>
           <details><summary data-i18n="bronchialLog"></summary><ol id="airwayList" class="checklist"></ol></details>
@@ -67,6 +67,11 @@
   <section id="phonePanel" hidden>
     <div class="phone-head"><b data-i18n="phoneTitle"></b><span id="phoneStatus"></span></div>
     <div class="phone-video"><canvas id="phoneScope"></canvas><div class="scope-vignette"></div></div>
+    <div class="phone-anatomy">
+      <b id="phoneLocation"></b>
+      <div id="phoneBranch" hidden></div>
+    </div>
+    <button id="phoneAnatomyNames" class="anatomy-toggle" type="button" aria-pressed="true" aria-controls="phoneLocation phoneBranch" data-i18n="anatomyLabels"></button>
     <button id="sensorStart" data-i18n="sensorStart"></button><button id="phoneCalibrate" data-i18n="calibrate"></button>
     <p data-i18n="phoneHelp"></p><div id="phoneTelemetry">—</div>
   </section>

@@ -56,6 +56,56 @@ export function fitOverviewCamera(camera, bounds, aspect, yaw, pitch) {
   camera.updateProjectionMatrix();
 }
 
+function createContextLayers(three) {
+  // Synthetic coordinates use +X for patient left, +Y anterior, +Z superior.
+  const layers = {};
+  function layer(id, color, opacity, order) {
+    const object = new three.Group();
+    object.visible = false;
+    const material = new three.MeshStandardMaterial({
+      color, opacity, transparent: true, depthWrite: false, roughness: .86,
+    });
+    layers[id] = object;
+    return geometry => {
+      const mesh = new three.Mesh(geometry, material);
+      mesh.renderOrder = order;
+      object.add(mesh);
+      return mesh;
+    };
+  }
+
+  const lung = layer('lungs', 0x96a4d1, .29, -1);
+  for (const side of [-1, 1]) {
+    const geometry = new three.SphereGeometry(1, 40, 28);
+    const positions = geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+      const width = (side === 1 ? 18 : 20) * (1 - .25*z);
+      const shift = side === 1 ? 3 * (1 - z*z) : 0;
+      positions.setXYZ(i, side*(28 + 3.5*z + shift) + width*x,
+        -8 + 17*y*(1 - .13*z), -106 + 52*z);
+    }
+    geometry.computeVertexNormals();
+    lung(geometry);
+  }
+
+  const heart = layer('heart', 0xec8290, .54, -1)(
+    new three.SphereGeometry(1, 40, 28).scale(14, 10, 18).rotateY(-.38));
+  heart.position.set(7, 17, -110);
+
+  const liver = layer('liver', 0xd89769, .45, -1);
+  liver(new three.SphereGeometry(1, 36, 26).scale(25, 17, 11).rotateY(.20))
+    .position.set(-23, 5, -149);
+
+  const silhouette = [[0,-207],[34,-207],[44,-195],[48,-165],[49,-131],[52,-96],
+    [56,-73],[54,-57],[43,-49],[19,-41],[15,-31],[16,-24],[22,-13],
+    [26,0],[27,15],[21,28],[10,35],[0,37]];
+  layer('body', 0xaabed9, .15, -2)(new three.LatheGeometry(
+    silhouette.map(([radius, z]) => new three.Vector2(radius, z)), 64).rotateX(Math.PI/2).scale(1,.63,1));
+
+  return layers;
+}
+
 export class ScopeOverview {
   constructor(three, canvas, resetButton, geometry, route) {
     this.three = three;
@@ -74,7 +124,8 @@ export class ScopeOverview {
     this.aspect = 1;
 
     geometry.computeBoundingBox();
-    this.bounds = geometry.boundingBox;
+    this.lumenBounds = geometry.boundingBox;
+    this.bounds = this.lumenBounds.clone();
     const shell = new three.Mesh(geometry, new three.MeshStandardMaterial({
       color: 0x659cbc, opacity: .31, transparent: true, side: three.DoubleSide,
       depthWrite: false,
@@ -85,6 +136,8 @@ export class ScopeOverview {
       new three.LineBasicMaterial({color: 0xa7d0e1, transparent: true, opacity: .8, depthTest: false}));
     routeLine.renderOrder = 2;
     this.scene.add(shell, routeLine, this.scopeMarker.object, light, new three.AmbientLight(0xb7c4d9, 1.2));
+    this.contextLayers = createContextLayers(three);
+    this.scene.add(...Object.values(this.contextLayers));
 
     new ResizeObserver(([entry]) => {
       const {width, height} = entry.contentRect;
@@ -99,6 +152,15 @@ export class ScopeOverview {
       this.orbit();
     });
     this.bindInput();
+  }
+
+  setContextLayer(id, visible) {
+    this.contextLayers[id].visible = visible;
+    this.bounds.copy(this.lumenBounds);
+    for (const layer of Object.values(this.contextLayers)) {
+      if (layer.visible) this.bounds.expandByObject(layer);
+    }
+    this.orbit();
   }
 
   bindInput() {

@@ -1,6 +1,7 @@
 import {aimedBranch, branchAimPoints, caseFilePair, parseMesh, parseReport, pointAt,
         reviewPosition, startPractice, traversedPoints, updatePractice} from './airway-review-data.mjs';
 import {createScopePoseMarker, fitOverviewCamera} from './scope-overview.mjs';
+import {addMucosalTexture} from './mucosa.mjs';
 
 const text = {
   ja: {
@@ -330,6 +331,7 @@ class AirwayView {
     this.camera.add(light);
     this.scene.add(this.camera, new three.AmbientLight(0xffc9c4, 0.23));
     this.material = new three.MeshStandardMaterial({color: 0xb95e62, roughness: 0.46, side: three.BackSide});
+    addMucosalTexture(this.material);
     const resize = new ResizeObserver((entries) => {
       for (const {target, contentRect: {width, height}} of entries) {
         if (!width || !height) continue;

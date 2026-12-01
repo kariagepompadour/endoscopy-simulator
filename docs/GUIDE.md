@@ -33,7 +33,9 @@ screens, the view comes first and the controls follow below it.
 The **Overview** panel shows the synthetic model alongside the endoscope.
 The yellow dot marks the tip, the arrow shows its viewing direction, and
 the light blue line shows the upper-GI route. Drag the overview to rotate
-it independently of the endoscope. The **Overview** button toggles the panel.
+it independently of the endoscope. Under **Surrounding structures**, use the
+checkboxes to show schematic lungs, heart, liver, and body surface individually.
+The **Overview** button toggles the panel.
 Use **Anatomy labels** at the top of the controls or beneath the phone view to
 toggle the current location and labels in the view. In the digestive route,
 the dot marks a nearby visible opening such as the cardia or pylorus, or the

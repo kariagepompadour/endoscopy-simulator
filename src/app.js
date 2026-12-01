@@ -6,7 +6,7 @@ import {initialPosition,moveAlongRoute,selectBranch} from './navigation.mjs';
 import {buildLumenMesh} from './lumen-mesh.mjs';
 import {deviceRotation,relativePhonePose} from './phone-orientation.mjs';
 import {breathingDisplacement,breathingOpening,laryngealTissue,vestibularEdgeTint,vocalEdgeTint} from './larynx.mjs';
-import {addMucosalTexture} from './mucosa.mjs';
+import {addMucosalTexture,buildMucosaCoordinates} from './mucosa.mjs';
 import {ScopeOverview} from './scope-overview.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
@@ -33,14 +33,14 @@ class ScopeView{
     this.reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
     this.camera=new THREE.PerspectiveCamera(96,1,.12,75);this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     const wet=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.43,metalness:0,clearcoat:.40,clearcoatRoughness:.29,side:THREE.BackSide});
-    addMucosalTexture(wet);
+    addMucosalTexture(wet,{synthetic:true});
     this.curves={};this.lengths={};
     const paths=[];
     for(const [id,s] of Object.entries(segments)){
       const curve=new THREE.CatmullRomCurve3(s.points.map(v=>new THREE.Vector3(...v)),false,'catmullrom',.45);this.curves[id]=curve;
       this.lengths[id]=curve.getLength();
       const group=airway.has(id)?'airway':digestive.has(id)?'digestive':'shared';
-      paths.push({points:curve.getSpacedPoints(Math.ceil(this.lengths[id])).map(point=>point.toArray()),radius:s.r,group});
+      paths.push({id,points:curve.getSpacedPoints(Math.ceil(this.lengths[id])).map(point=>point.toArray()),radius:s.r,group});
     }
     const larynx=this.curves.larynx;
     const foldDepth=7.3/this.lengths.larynx;
@@ -82,6 +82,9 @@ class ScopeView{
     }
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
     geometry.setAttribute('larynxTextureWeight',new THREE.BufferAttribute(textureWeights,1));
+    const {weights,radials}=buildMucosaCoordinates(vertices,paths);
+    geometry.setAttribute('wallProfiles',new THREE.BufferAttribute(weights,4));
+    geometry.setAttribute('wallRadials',new THREE.BufferAttribute(radials,4));
     geometry.morphAttributes.position=[new THREE.BufferAttribute(breathingOffsets,3)];
     geometry.morphTargetsRelative=true;
     geometry.setIndex(new THREE.BufferAttribute(indices,1));
@@ -290,11 +293,16 @@ function bindControls(){
 function initScopeOverview(view){
   const toggle=$('toggleScopeOverview'),panel=$('scopeOverviewPanel');
   const canvas=$('scopeOverview'),resetView=$('resetScopeOverview');
+  const layers=$('scopeContextLayers');
   try{
     const route=['oral','pharynx',...digestive].flatMap(id=>
       view.curves[id].getSpacedPoints(Math.ceil(view.lengths[id])));
     const overview=new ScopeOverview(THREE,canvas,resetView,view.lumen.geometry,route);
     view.overview=overview;
+    for(const input of layers.querySelectorAll('input')){
+      if(input.checked)overview.setContextLayer(input.value,true);
+      input.addEventListener('change',()=>overview.setContextLayer(input.value,input.checked));
+    }
     toggle.addEventListener('click',()=>{
       const visible=panel.hidden;
       panel.hidden=!visible;
@@ -304,6 +312,7 @@ function initScopeOverview(view){
     });
   }catch{
     canvas.hidden=true;
+    layers.hidden=true;
     resetView.disabled=toggle.disabled=true;
     $('scopeOverviewStatus').hidden=false;
   }

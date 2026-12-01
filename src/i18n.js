@@ -47,7 +47,12 @@ Object.assign(strings.en, {
   overviewGaze: 'Viewing direction',
   overviewRoute: 'Upper GI route',
   overviewUnavailable: 'The overview could not be drawn.',
-  overviewHelp: 'Use Overview to see the tip position and the direction it is looking. Drag the overview to rotate the model.',
+  overviewHelp: 'Use Overview to see the tip and its viewing direction. Drag to rotate the model or use the checkboxes to show surrounding structures.',
+  contextLayers: 'Surrounding structures',
+  contextLungs: 'Lungs',
+  contextHeart: 'Heart',
+  contextLiver: 'Liver',
+  contextBody: 'Body surface',
 });
 Object.assign(strings.ja, {
   depth: '挿入量（モデル単位）',
@@ -92,7 +97,12 @@ Object.assign(strings.ja, {
   overviewGaze: '視線の方向',
   overviewRoute: '上部消化管経路',
   overviewUnavailable: '外観を描画できませんでした。',
-  overviewHelp: '「外観・現在位置」では点が先端、矢印が視線を示します。外観をドラッグするとモデルを回転できます。',
+  overviewHelp: '「外観・現在位置」では点が先端、矢印が視線を示します。外観をドラッグするとモデルを回転でき、チェック欄で周囲の構造を表示できます。',
+  contextLayers: '周囲の構造（模式）',
+  contextLungs: '肺',
+  contextHeart: '心臓',
+  contextLiver: '肝臓',
+  contextBody: '体表',
 });
 export let lang=localStorage.getItem('endoscopy-lang')||((navigator.language||'').startsWith('ja')?'ja':'en');
 export function t(key){return strings[lang][key]||key}

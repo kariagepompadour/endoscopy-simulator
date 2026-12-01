@@ -27,6 +27,13 @@ simplified breathing cycle while the anterior commissure stays fixed.
 The finer grid resolves the fold edges, and local smoothing removes isolated
 samples at tissue junctions. [UAAL paper](https://doi.org/10.1038/s41597-025-06169-0)
 
+In the synthetic model, centerline-relative coordinates assign different
+mucosal finishes to the esophagus, stomach, duodenum and trachea. Color,
+roughness and shading normals show longitudinal striations, larger gastric
+folds, transverse duodenal folds and tracheal rings with a smoother posterior
+membrane. CT airway mode adds a generic mucosal finish to the CT-derived surface.
+[HyperKvasir paper](https://doi.org/10.1038/s41597-020-00622-y)
+
 Opening labels project centerline anchors into the scope view and use a
 wall intersection check to omit occluded anchors. The phone controller
 uses the abdominal simulator's device rotation matrix to resolve steering

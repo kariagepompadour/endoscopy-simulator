@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+  <title>気道経路レビュー / Airway route review</title>
+  <link rel="stylesheet" href="/src/styles.css">
+  <link rel="stylesheet" href="/src/airway-review.css">
+</head>
+<body>
+  <header class="review-header">
+    <div>
+      <a href="/" data-review-text="home">シミュレーターへ戻る</a>
+      <h1 data-review-text="title">実CT由来の気道経路レビュー</h1>
+    </div>
+    <button id="review-language" type="button">English</button>
+  </header>
+  <main class="review-layout">
+    <div class="review-viewport-column">
+    <section class="review-screen">
+      <canvas id="airway-screen" tabindex="0" aria-label="気道内の3D表示"></canvas>
+      <div id="review-view-switch" class="review-view-switch" role="group" aria-label="表示切替">
+        <button id="review-view-inside" type="button" data-review-text="inside" aria-pressed="true" disabled>内視鏡</button>
+        <button id="review-view-overview" type="button" data-review-text="overview" aria-pressed="false" disabled>外観・現在位置</button>
+      </div>
+      <p id="review-overview-key" class="review-overview-key" data-review-text="overviewKey" hidden>黄色＝先端　水色＝移動済み　白＝候補経路</p>
+      <p id="review-overlay" data-review-text="empty">右側の2つのファイルを選ぶと、気道内の映像を表示します。</p>
+      <div id="review-aim" aria-hidden="true" hidden>
+        <span id="review-crosshair"></span>
+        <div id="review-markers"></div>
+      </div>
+      <div id="review-branch" class="review-branch" hidden>
+        <strong data-review-text="choosePlaceholder">行き先を選ぶ</strong>
+        <button id="review-aim-select" type="button" data-review-text="aimSelect" disabled>照準の経路を選ぶ</button>
+        <div id="review-branch-options" class="review-actions"></div>
+      </div>
+    </section>
+      <p id="review-practice-near-view" class="review-practice-near-view" aria-hidden="true" hidden></p>
+    </div>
+    <aside>
+      <section class="panel accent review-panel">
+        <h2 data-review-text="load">ローカルファイルを開く</h2>
+        <label for="airway-files" data-review-text="caseFiles">OBJとJSONを同時に選択</label>
+        <input id="airway-files" type="file" accept=".obj,.json,application/json" multiple>
+        <small>aeropath-04-review.obj + aeropath-04-branch-review.json</small>
+        <p id="review-status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="panel review-panel">
+        <h2 data-review-text="controls">経路操作</h2>
+        <label for="review-diameter" data-review-text="diameter">球形先端の試験直径</label>
+        <select id="review-diameter" disabled></select>
+        <label for="review-route" data-review-text="route">経路</label>
+        <select id="review-route" disabled></select>
+        <p id="review-result" role="status"></p>
+        <label for="review-distance" data-review-text="distance">経路上の距離</label>
+        <input id="review-distance" type="range" min="0" max="1000" step="1" value="0" disabled>
+        <output id="review-travel" for="review-distance">—</output>
+        <div class="review-actions">
+          <button id="review-back" type="button" data-review-text="back" disabled>戻る</button>
+          <button id="review-forward" type="button" data-review-text="forward" disabled>進む</button>
+          <button id="review-reset" type="button" data-review-text="reset" disabled>始点へ</button>
+          <button id="review-look-reset" type="button" data-review-text="lookReset" disabled>視線を正面へ</button>
+        </div>
+        <small data-review-text="keys">W/S、ホイール、またはスライダーで移動できます。</small>
+      </section>
+      <section class="panel review-panel">
+        <h2 data-review-text="practice">到達課題</h2>
+        <label for="review-goal" data-review-text="goal">目標経路</label>
+        <select id="review-goal" disabled></select>
+        <p id="review-practice" class="review-practice" role="status" aria-live="polite"></p>
+        <p id="review-practice-count"></p>
+      </section>
+      <section class="panel caveat review-panel">
+        <p data-review-text="limits">症例4のマスクから作った固定経路です。解剖学的名称、シャフトの曲がりや組織の変形、臨床での通過性は未検証です。</p>
+        <p><a href="https://doi.org/10.5281/zenodo.10069289" target="_blank" rel="noreferrer">AeroPath</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="/src/airway-review.js"></script>
+</body>
+</html>

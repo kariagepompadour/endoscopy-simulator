@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090d12">
+  <title>Endoscopy Simulator — Educational Prototype</title>
+  <link rel="stylesheet" href="/src/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div><span class="series">MEDICAL SIM SERIES · 03</span><h1 data-i18n="title"></h1></div>
+      <div class="toolbar">
+        <a href="/airway-review.html" id="airway-review-link" data-i18n="airwayReview">気道経路レビュー / Airway review</a>
+        <button id="language">日本語</button><button id="pair" data-i18n="pair"></button>
+        <button id="reset" data-i18n="reset"></button>
+      </div>
+    </header>
+    <main>
+      <section class="viewport-shell">
+        <canvas id="scope"></canvas>
+        <div class="scope-vignette"></div>
+        <div class="hud top-left"><span id="modeLabel"></span><b id="location">—</b></div>
+        <div class="hud top-right"><span id="connection" data-i18n="pcOnly"></span><span id="fps">— fps</span></div>
+        <div id="warning" class="warning" hidden></div>
+        <div id="branch" class="branch" hidden></div>
+        <div class="hud bottom"><span data-i18n="depth"></span> <b id="depthValue">0.0</b><span>U/D <b id="bendY">0°</b></span><span>L/R <b id="bendX">0°</b></span><span>ROT <b id="roll">0°</b></span></div>
+      </section>
+      <aside>
+        <section class="panel accent">
+          <div class="panel-title"><h2 data-i18n="controls"></h2><span class="pill" data-i18n="prototype"></span></div>
+          <p data-i18n="controlHelp"></p>
+          <div class="control-grid">
+            <button id="advance" data-i18n="advance"></button><button id="withdraw" data-i18n="withdraw"></button>
+            <button id="air" data-i18n="air"></button><button id="suction" data-i18n="suction"></button>
+          </div>
+          <label><span data-i18n="steerX"></span><input id="steerX" type="range" min="-60" max="60" value="0"></label>
+          <label><span data-i18n="steerY"></span><input id="steerY" type="range" min="-60" max="60" value="0"></label>
+          <label><span data-i18n="axisRoll"></span><input id="axisRoll" type="range" min="-180" max="180" value="0"></label>
+          <button id="calibrate" class="wide" data-i18n="calibrate"></button>
+          <small data-i18n="simplification"></small>
+        </section>
+        <section class="panel">
+          <div class="panel-title"><h2 id="learningHeading" data-i18n="learning"></h2><select id="learningMode" aria-labelledby="learningHeading"><option value="explore" data-i18n="explore"></option><option value="training" data-i18n="training"></option></select></div>
+          <div id="trainingTask" hidden>
+            <label><span data-i18n="trainingTarget"></span><select id="trainingTarget"></select></label>
+            <p id="trainingResult" role="status"></p>
+          </div>
+          <label class="toggle"><input id="guide" type="checkbox" checked><span data-i18n="guide"></span></label>
+          <div class="progress"><i id="progressBar"></i></div><div id="progressText">0 / 22</div>
+          <details open><summary data-i18n="gastric22"></summary><ol id="gastricList" class="checklist"></ol></details>
+          <details><summary data-i18n="bronchialLog"></summary><ol id="airwayList" class="checklist"></ol></details>
+        </section>
+        <section class="panel caveat"><h2 data-i18n="limitations"></h2><p data-i18n="disclaimer"></p><p data-i18n="synthetic"></p></section>
+      </aside>
+    </main>
+  </div>
+  <dialog id="pairDialog">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2 data-i18n="pairTitle"></h2><p data-i18n="pairHelp"></p>
+    <div id="qr" hidden></div><a id="pairLink" hidden target="_blank" rel="noopener noreferrer"></a>
+    <button id="renewPair" hidden data-i18n="renewPair"></button>
+    <div id="pairStatus" data-i18n="pairPreparing"></div><div id="approval" hidden><b id="approvalCode"></b><button id="approve" data-i18n="approve"></button><button id="reject" data-i18n="reject"></button></div>
+  </dialog>
+  <section id="phonePanel" hidden>
+    <div class="phone-head"><b data-i18n="phoneTitle"></b><span id="phoneStatus"></span></div>
+    <div class="phone-video"><canvas id="phoneScope"></canvas><div class="scope-vignette"></div></div>
+    <button id="sensorStart" data-i18n="sensorStart"></button><button id="phoneCalibrate" data-i18n="calibrate"></button>
+    <p data-i18n="phoneHelp"></p><div id="phoneTelemetry">—</div>
+  </section>
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>
+

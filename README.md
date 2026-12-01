@@ -1,0 +1,73 @@
+# Endoscopy Simulator
+
+[日本語版 README](README_JA.md)
+
+A free browser-based educational prototype that places an upper-GI endoscope
+and bronchoscope in one continuous navigable space. The current Phase 0 build
+implements procedural, explicitly unvalidated lumen geometry from the oral
+cavity to the duodenum and to lobar/selected segmental bronchi. It does **not**
+yet contain a clinically validated anatomical model.
+
+## Run locally
+
+```bash
+python3 web_server.py
+```
+
+Open `http://127.0.0.1:8000/`. For cross-device motion testing, use the same
+trusted HTTPS address on the PC and phone. The
+[device testing guide](docs/DEVICE_TESTING.md) covers local HTTPS.
+
+Controls: vertical mouse drag or W/S inserts and withdraws; arrow keys steer;
+Q/E rotates the shaft. At a fork, steer toward a lumen. A phone can be paired
+from the QR dialog; the PC must approve the matching six-digit code.
+
+## Implemented now
+
+- continuous procedural upper-GI/airway tree with self-directed branching;
+- Three.js wide-angle view, tip light, distance attenuation and wet material;
+- centerline-constrained movement that prevents wall penetration in this prototype;
+- PC-only controls and smartphone orientation/calibration;
+- isolated QR sessions, explicit PC approval, reconnect-safe server sequence;
+- mirrored simulation state on PC and phone;
+- centralized Japanese/English strings;
+- GastroHUN 22-code observation scaffold and airway observation log;
+- training targets for the duodenum and five segmental bronchi, with
+  wrong-lumen entry counts and non-blocking warnings;
+- standard-library Python server and automated relay/security tests.
+
+Air/suction buttons are intentionally visual placeholders. Disease, peristalsis,
+true insufflation, J-turn mechanics, validated collision response, and
+patient-derived geometry are not implemented.
+
+## Data and licensing
+
+Project source is MIT licensed. Reference datasets are **not** covered by MIT,
+are excluded via `.gitignore`, and are not served by the web server. See
+[anatomy sources](docs/ANATOMY_SOURCES.md), [design](docs/DESIGN.md), and
+[validation](docs/VALIDATION.md). No GitHub push or deployment has been made.
+
+## GitHub and Render beta
+
+The planned HTTPS test environment is a Render Docker Web Service linked to
+the GitHub source repository. `render.yaml` selects the Free plan, manual
+deploys, and `/healthz` for health checks. The Docker build context and image
+include only the runtime source and notices. Use the same Render HTTPS URL on
+both devices and follow the [device testing guide](docs/DEVICE_TESTING.md).
+
+If the service sleeps or restarts, let it wake up and create a new QR pairing.
+The relay keeps sessions in memory. [Render Blueprint reference](https://render.com/docs/blueprint-spec) · [Render Free service behavior](https://render.com/docs/free)
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+node --test tests/*.test.mjs
+python3 scripts/audit_reference_data.py --crc
+```
+
+## Safety
+
+Educational use only. Not for diagnosis, treatment planning, clinical training
+credentialing, or patient care. Specialist anatomical validation is pending.
+

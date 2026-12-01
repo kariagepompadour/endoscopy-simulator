@@ -1,0 +1,317 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import {segments,gastric22,gastricRegion} from './anatomy.js';
+import {lang,t,setLanguage} from './i18n.js';
+import {descendants,entryWarning,recordProgress,startAttempt,targets} from './learning.mjs';
+import {initialPosition,moveAlongRoute,selectBranch} from './navigation.mjs';
+
+const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
+setLanguage(lang);
+const airway=descendants(segments,'larynx'),digestive=descendants(segments,'esophagus');
+const state={...initialPosition(),bendX:0,bendY:0,roll:0,observedG:new Set(),observedA:new Set(),guide:true,mode:'explore',attempt:startAttempt(targets[0])};
+const keyStep=0.8, dragScale=0.045, scrollScale=0.024, holdSpeed=16;
+let segmentLengths;
+let relay=null,lastFrame=performance.now(),fpsSmooth=60,advanceHeld=0,dragY=null;
+
+class ScopeView{
+  constructor(canvas){
+    this.canvas=canvas;this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x150506);this.scene.fog=new THREE.FogExp2(0x26080a,.018);
+    this.camera=new THREE.PerspectiveCamera(96,1,.12,75);this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=THREE.SRGBColorSpace;
+    const wet=new THREE.MeshPhysicalMaterial({color:0xb44149,roughness:.38,metalness:0,clearcoat:.65,clearcoatRoughness:.2,side:THREE.BackSide});
+    const airway=new THREE.MeshPhysicalMaterial({color:0xb95e62,roughness:.44,clearcoat:.45,side:THREE.BackSide});
+    this.curves={};this.lengths={};
+    for(const [id,s] of Object.entries(segments)){
+      const curve=new THREE.CatmullRomCurve3(s.points.map(v=>new THREE.Vector3(...v)),false,'catmullrom',.45);this.curves[id]=curve;
+      this.lengths[id]=curve.getLength();
+      const geo=new THREE.TubeGeometry(curve,Math.max(12,s.points.length*12),s.r,24,false);const mesh=new THREE.Mesh(geo,s.ring?airway:wet);this.scene.add(mesh);
+    }
+    this.light=new THREE.PointLight(0xffe2c2,95,38,1.7);this.camera.add(this.light);this.scene.add(this.camera);
+    this.scene.add(new THREE.HemisphereLight(0x502b34,0x080204,.25));this.resize();
+    new ResizeObserver(()=>this.resize()).observe(canvas);
+  }
+  resize(){const r=this.canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);this.renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);this.renderer.setPixelRatio(d);this.camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);this.camera.updateProjectionMatrix()}
+  render(s){
+    const curve=this.curves[s.segment],u=Math.min(1,Math.max(0,s.u)),pos=curve.getPointAt(u),tan=curve.getTangentAt(u).normalize();
+    this.camera.position.copy(pos);this.camera.up.set(0,1,0);this.camera.lookAt(pos.clone().add(tan));
+    const q=this.camera.quaternion.clone(),local=new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(-s.bendY*.45),THREE.MathUtils.degToRad(-s.bendX*.45),THREE.MathUtils.degToRad(s.roll),'YXZ'));this.camera.quaternion.copy(q.multiply(local));
+    this.renderer.render(this.scene,this.camera);
+  }
+}
+
+function label(id){return segments[id]?.label[lang]||id}
+function chooseNext(segment,next){
+  return selectBranch(segment,next,state.bendX,state.bendY);
+}
+function move(amount){
+  let previous=state.segment;
+  const {spans,...position}=moveAlongRoute(state,amount,segmentLengths,id=>segments[id].next,chooseNext);
+  Object.assign(state,position);
+  const airwayCount=state.observedA.size;
+  for(const {segment,from,to} of spans){
+    if(airway.has(segment))state.observedA.add(segment);
+    if(state.mode==='training')state.attempt=recordProgress(state.attempt,previous,segment,Math.max(from,to));
+    if(segment==='stomach'){
+      const index=u=>Math.min(gastric22.length-1,Math.floor(u*gastric22.length));
+      for(let i=index(Math.min(from,to));i<=index(Math.max(from,to));i++)state.observedG.add(gastric22[i]);
+    }
+    previous=segment;
+  }
+  if(state.observedA.size!==airwayCount)renderAirwayList();
+  updateUI();
+}
+function updateUI(){
+  if(!$('location'))return;$('location').textContent=state.guide?label(state.segment):'—';$('depthValue').textContent=state.depth.toFixed(1);$('bendX').textContent=`${Math.round(state.bendX)}°`;$('bendY').textContent=`${Math.round(state.bendY)}°`;$('roll').textContent=`${Math.round(state.roll)}°`;
+  $('modeLabel').textContent=t(state.mode);
+  const fork=segments[state.segment].next.length>1&&state.u>.72;
+  $('branch').hidden=!fork;
+  const branchText=fork&&state.guide
+    ? `${t('branchSelected')} ${label(chooseNext(state.segment,segments[state.segment].next))}`
+    : fork ? t('branch') : '';
+  if($('branch').textContent!==branchText)$('branch').textContent=branchText;
+  const warning=entryWarning(state.segment,state.mode,state.attempt.target,airway,digestive);
+  $('warning').hidden=!warning;
+  $('warning').textContent=warning?t(warning):'';
+  $('trainingTask').hidden=state.mode!=='training';
+  const result=`${t(state.attempt.reached?'targetReached':'targetPending')} · ${t('wrongEntries')} ${state.attempt.wrongEntries}`;
+  if($('trainingResult').textContent!==result)$('trainingResult').textContent=result;
+  const done=state.observedG.size;$('progressBar').style.width=`${done/22*100}%`;$('progressText').textContent=`${done} / 22`;
+  document.querySelectorAll('#gastricList li').forEach(li=>li.classList.toggle('done',state.observedG.has(li.dataset.code)));
+}
+function populateLists(){
+  $('gastricList').innerHTML='';for(const code of gastric22){const li=document.createElement('li');li.dataset.code=code;li.textContent=`${code} — ${gastricRegion[code][lang]}`;$('gastricList').append(li)}
+  $('trainingTarget').replaceChildren(...targets.map(id=>new Option(label(id),id)));
+  $('trainingTarget').value=state.attempt.target;
+  renderAirwayList();
+}
+function renderAirwayList(){if(!$('airwayList'))return;$('airwayList').innerHTML='';for(const id of state.observedA){const li=document.createElement('li');li.className='done';li.textContent=label(id);$('airwayList').append(li)}}
+function reset(){Object.assign(state,initialPosition(),{bendX:0,bendY:0,roll:0,attempt:startAttempt(state.attempt.target)});state.observedG.clear();state.observedA.clear();advanceHeld=0;dragY=null;['steerX','steerY','axisRoll'].forEach(id=>$(id).value=0);renderAirwayList();updateUI();notifyState(true)}
+function bindControls(){
+  $('language').onclick=()=>setLanguage(lang==='en'?'ja':'en');window.addEventListener('languagechange',()=>{populateLists();updateUI()});$('reset').onclick=reset;
+  for(const [id,key] of [['steerX','bendX'],['steerY','bendY'],['axisRoll','roll']])$(id).oninput=e=>{state[key]=+e.target.value;updateUI()};
+  $('guide').onchange=e=>{state.guide=e.target.checked;updateUI()};
+  $('learningMode').onchange=e=>{state.mode=e.target.value;if(state.mode==='training')reset();else updateUI()};
+  $('trainingTarget').onchange=e=>{state.attempt=startAttempt(e.target.value);reset()};
+  const hold=(el,dir)=>{el.onpointerdown=()=>advanceHeld=dir;for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>advanceHeld=0)};hold($('advance'),1);hold($('withdraw'),-1);
+  $('calibrate').onclick=()=>{state.bendX=state.bendY=state.roll=0;['steerX','steerY','axisRoll'].forEach(id=>$(id).value=0);notifyCalibrate();updateUI()};
+  const canvas=$('scope');canvas.addEventListener('pointerdown',e=>{dragY=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(dragY===null)return;move((dragY-e.clientY)*dragScale);dragY=e.clientY});canvas.addEventListener('lostpointercapture',()=>dragY=null);
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const scale=e.deltaMode===1 ? 16 : e.deltaMode===2 ? canvas.clientHeight : 1;
+    move(-e.deltaY*scale*scrollScale);
+  },{passive:false});
+  addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;const k=e.key.toLowerCase();if(k==='w')move(keyStep);if(k==='s')move(-keyStep);if(e.key==='ArrowLeft')state.bendX=Math.max(-60,state.bendX-3);if(e.key==='ArrowRight')state.bendX=Math.min(60,state.bendX+3);if(e.key==='ArrowUp')state.bendY=Math.min(60,state.bendY+3);if(e.key==='ArrowDown')state.bendY=Math.max(-60,state.bendY-3);if(k==='q')state.roll-=4;if(k==='e')state.roll+=4;updateUI()});
+}
+
+async function api(path,{token,...options}={}){
+  const headers={...options.headers};
+  if(token)headers['X-Simulator-Token']=token;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),2500);
+  try{
+    const response=await fetch(`/api/web/${path}`,{...options,headers,cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw Object.assign(new Error('Relay request failed'),{status:response.status});
+    return await response.json();
+  }finally{clearTimeout(timer)}
+}
+
+function poll(task,delay){
+  async function tick(){
+    if(await task()!==false)setTimeout(tick,delay);
+  }
+  tick();
+}
+
+function status(id,key){
+  const element=$(id);
+  element.dataset.i18n=key;
+  if(element.textContent!==t(key))element.textContent=t(key);
+}
+
+function initPairing(){
+  $('pair').onclick=async()=>{
+    $('pairDialog').showModal();
+    if(relay)return updatePairQR();
+    status('pairStatus','pairPreparing');
+    $('pair').disabled=true;
+    try{
+      relay=await api('session',{method:'POST'});
+      updatePairQR();
+      const current=relay;
+      poll(()=>relay===current ? pollSensor(current) : false,100);
+    }catch{
+      status('pairStatus','pairRetry');
+    }finally{
+      $('pair').disabled=false;
+    }
+  };
+  $('approve').onclick=()=>pairDecision('approve');
+  $('reject').onclick=()=>pairDecision('reject');
+  $('renewPair').onclick=()=>pairDecision('reset');
+  window.addEventListener('languagechange',updatePairQR);
+}
+
+function updatePairQR(){
+  const token=relay?.pair_token;
+  $('qr').hidden=$('pairLink').hidden=!token;
+  $('renewPair').hidden=!relay||Boolean(token);
+  $('qr').replaceChildren();
+  $('pairLink').removeAttribute('href');
+  $('pairLink').textContent='';
+  if(!token)return;
+  const url=`${location.origin}${location.pathname}?phone=1&sid=${encodeURIComponent(relay.sid)}&lang=${lang}#token=${encodeURIComponent(token)}`;
+  $('pairLink').href=url;
+  $('pairLink').textContent=url.replace(/#token=.*/,'#token=…');
+  if(window.QRCode)new QRCode($('qr'),{text:url,width:200,height:200});
+  else $('qr').textContent=t('qrUnavailable');
+  status('pairStatus','pairReady');
+}
+
+async function pollSensor(current){
+  try{
+    const d=await api(`sensor?sid=${encodeURIComponent(current.sid)}`,{token:current.pc_token});
+    $('approval').hidden=!d.pairing;
+    current.claim=d.pairing?.claim_id;
+    if(d.pairing)$('approvalCode').textContent=d.pairing.code;
+    status('connection',d.sensor_active?'connected':d.paired?'motionWaiting':'pcOnly');
+    if(!d.sensor_active||d.seq===current.appliedSeq||current.zeroPending||d.zero_seq<(current.zeroSeq||0))return;
+    current.appliedSeq=d.seq;
+    state.bendX=Math.max(-60,Math.min(60,d.roll));state.bendY=Math.max(-60,Math.min(60,d.pitch));state.roll=d.yaw;
+    ['steerX','steerY','axisRoll'].forEach((id,i)=>$(id).value=[state.bendX,state.bendY,state.roll][i]);
+    updateUI();
+  }catch(error){
+    status('connection','pcOnly');
+    $('approval').hidden=true;
+    if(error.status===403){
+      relay=null;
+      updatePairQR();
+      status('pairStatus','pairRetry');
+      return false;
+    }
+  }
+}
+
+async function pairDecision(action){
+  const current=relay;
+  if(!current)return;
+  try{
+    const d=await api(`pairing?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,claim_id:current.claim})});
+    if(relay!==current)return;
+    $('approval').hidden=true;
+    current.pair_token=d.pair_token;
+    updatePairQR();
+    if(action==='approve')status('pairStatus','connected');
+  }catch{status('pairStatus','pairRetry')}
+}
+
+async function notifyState(force=false){
+  const current=relay,now=performance.now();
+  if(!current||current.sending||(!force&&now-(current.lastState||0)<90))return;
+  current.sending=true;
+  current.lastState=now;
+  const {segment,u,bendX,bendY,roll,depth}=state;
+  try{
+    await api(`state?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token,headers:{'Content-Type':'application/json'},body:JSON.stringify({segment,u,bendX,bendY,roll,depth})});
+  }catch{}finally{current.sending=false}
+}
+
+async function notifyCalibrate(){
+  const current=relay;
+  if(!current||current.zeroPending)return;
+  current.zeroPending=true;
+  try{
+    const ack=await api(`zero?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token});
+    current.zeroSeq=ack.zero_seq;
+  }
+  catch{status('connection','pcOnly')}
+  finally{current.zeroPending=false}
+}
+
+async function phoneMode(){
+  $('app').hidden=true;$('phonePanel').hidden=false;setLanguage(new URLSearchParams(location.search).get('lang')==='ja'?'ja':'en');
+  const view=new ScopeView($('phoneScope')),params=new URLSearchParams(location.search);
+  const sid=encodeURIComponent(params.get('sid')||''),pairToken=new URLSearchParams(location.hash.slice(1)).get('token');
+  let probeToken=null,seq=0,zeroSeq=0,sample=null,neutral=null;
+
+  function resetZero(){
+    if(!sample)return;
+    neutral=sample;
+    status('phoneTelemetry','calibrated');
+  }
+  $('phoneCalibrate').onclick=resetZero;
+  $('sensorStart').onclick=async()=>{
+    if(!window.isSecureContext||!window.DeviceOrientationEvent){
+      status('phoneTelemetry','sensorUnavailable');
+      return;
+    }
+    try{
+      if(typeof DeviceOrientationEvent.requestPermission==='function'&&(await DeviceOrientationEvent.requestPermission())!=='granted'){
+        status('phoneTelemetry','sensorDenied');
+        return;
+      }
+      status('phoneTelemetry','sensorWaiting');
+      addEventListener('deviceorientation',e=>{
+        if(![e.alpha,e.beta,e.gamma].every(Number.isFinite))return;
+        sample={yaw:e.alpha,pitch:e.beta,roll:e.gamma,at:performance.now()};
+        if(!neutral)resetZero();
+      });
+      $('sensorStart').disabled=true;
+    }catch{status('phoneTelemetry','sensorDenied')}
+  };
+
+  function connectionError(error){
+    if(error.status===403){
+      probeToken=null;
+      status('phoneStatus','rescan');
+      return false;
+    }
+    status('phoneStatus','disconnected');
+  }
+
+  async function receiveView(){
+    if(!probeToken)return false;
+    try{
+      const d=await api(`state?sid=${sid}`,{token:probeToken});
+      if(d.state_active&&segments[d.segment])Object.assign(state,d);
+      status('phoneStatus',d.state_active?'mirrorLive':'mirrorWaiting');
+    }catch(error){return connectionError(error)}
+  }
+
+  async function sendMotion(){
+    if(!probeToken)return false;
+    if(!sample||!neutral||performance.now()-sample.at>1000)return;
+    const wrap=a=>((a+540)%360)-180;
+    const payload={seq:seq++,zero_seq:zeroSeq,yaw:wrap(sample.yaw-neutral.yaw),pitch:wrap(sample.pitch-neutral.pitch),roll:wrap(sample.roll-neutral.roll)};
+    try{
+      const ack=await api(`sensor?sid=${sid}`,{method:'POST',token:probeToken,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      if(ack.zero_seq!==zeroSeq){
+        zeroSeq=ack.zero_seq;
+        resetZero();
+      }else{
+        delete $('phoneTelemetry').dataset.i18n;
+        $('phoneTelemetry').textContent=`Y ${payload.yaw.toFixed(0)}° · P ${payload.pitch.toFixed(0)}° · R ${payload.roll.toFixed(0)}°`;
+      }
+    }catch(error){return connectionError(error)}
+  }
+
+  try{
+    const claim=await api(`join?sid=${sid}`,{method:'POST',token:pairToken});
+    $('phoneStatus').textContent=`${t('waitingApproval')} · ${claim.code}`;
+    poll(async()=>{
+      try{
+        const approval=await api(`join?sid=${sid}`,{token:claim.claim_token});
+        if(approval.status==='approved'){
+          probeToken=approval.probe_token;
+          poll(receiveView,100);
+          poll(sendMotion,60);
+          return false;
+        }
+        $('phoneStatus').textContent=`${t('waitingApproval')} · ${claim.code}`;
+      }catch(error){return connectionError(error)}
+    },700);
+  }catch{status('phoneStatus','rescan')}
+  (function frame(){view.render(state);requestAnimationFrame(frame)})();
+}
+
+if(isPhone){phoneMode()}else{
+  const view=new ScopeView($('scope'));segmentLengths=view.lengths;populateLists();bindControls();initPairing();updateUI();
+  (function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(advanceHeld)move(advanceHeld*dt*holdSpeed);view.render(state);notifyState();fpsSmooth=fpsSmooth*.94+(1/Math.max(dt,.001))*.06;$('fps').textContent=`${Math.round(fpsSmooth)} fps`;requestAnimationFrame(frame)})(performance.now());
+}

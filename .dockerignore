@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!web_server.py
+!index.html
+!airway-review.html
+!LICENSE
+!NOTICE.md
+!src/
+src/**
+!src/*.js
+!src/*.mjs
+!src/*.css
+!src/*.json

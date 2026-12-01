@@ -1,0 +1,35 @@
+# User guide
+
+1. Start `python3 web_server.py` and open the displayed URL.
+2. Drag upward/downward in the endoscopy view (or use the mouse wheel or W/S)
+   to insert or withdraw. The insertion display measures distance from the oral
+   start in synthetic model units.
+3. Use arrow keys, sliders, or a paired phone to steer. Q/E rotates the shaft.
+4. At the pharynx, upward steering selects the laryngeal route; a neutral/down
+   direction selects the esophagus. Later airway forks use lateral steering.
+   With the anatomical guide enabled, the fork message previews the branch
+   selected by your current steering.
+5. Use **Reset neutral pose** whenever the phone is moved to a new holding pose.
+6. Free exploration permits either lumen. Entering the larynx displays an
+   upper-GI orientation cue and you can keep advancing or withdraw.
+7. Select **Training** and choose the duodenum or a segmental bronchus. A new
+   task or **Reset** starts at the mouth and clears the attempt. The target
+   is marked reached halfway along its synthetic segment. Entering the
+   opposite lumen from the pharynx counts once per entry until the target is
+   reached. Withdraw to the pharynx to try again.
+
+### Phone connection
+
+Open **Connect phone** on the PC, scan the QR code, and compare the six-digit
+code before approving. The phone mirrors the PC view after approval. On the
+phone, use **Enable motion control** and move it slightly to establish a
+neutral pose. If motion data stops arriving, continue using the PC controls.
+Fresh data resumes within the current pairing. If the phone asks for a new
+QR code, reopen the pairing dialog and use **Disconnect phone and create a
+new QR code** when that button is shown.
+
+Hide the anatomical guide to remove location and branch labels. Green checklist entries were encountered
+by the prototype's position rule; they are not evidence of adequate clinical
+inspection. The 22-site labels follow GastroHUN codes, while view direction,
+adequacy and retroflex mechanics are not yet validated.
+

@@ -4,11 +4,13 @@ const tetrahedra = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7],
 
 export function buildLumenMesh(paths, step = 0.65, tissue) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  const fieldLimit = 3 * step;
+  const padding = fieldLimit + step;
   for (const {points, radius} of paths) {
     for (const point of points) {
       for (let axis = 0; axis < 3; axis++) {
-        min[axis] = Math.min(min[axis], point[axis] - radius - 2 * step);
-        max[axis] = Math.max(max[axis], point[axis] + radius + 2 * step);
+        min[axis] = Math.min(min[axis], point[axis] - radius - padding);
+        max[axis] = Math.max(max[axis], point[axis] + radius + padding);
       }
     }
   }
@@ -17,18 +19,15 @@ export function buildLumenMesh(paths, step = 0.65, tissue) {
   const fields = {};
   for (const group of ['shared', 'airway', 'digestive']) {
     fields[group] = new Float32Array(count);
-    fields[group].fill(2 * step);
+    fields[group].fill(fieldLimit);
   }
-  const centers = {airway: new Float32Array(count), digestive: new Float32Array(count)};
-  centers.airway.fill(Infinity);
-  centers.digestive.fill(Infinity);
   const gridIndex = (x, y, z) => x + nx * y + plane * z;
 
   // A capsule around each short centerline span contributes to a single
   // inside/outside field. The minimum removes all interior overlap surfaces.
   for (const {points, radius, group = 'shared'} of paths) {
-    const field = fields[group], center = centers[group];
-    const band = radius + 2 * step;
+    const field = fields[group];
+    const band = radius + fieldLimit;
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i], delta = b.map((v, axis) => v - a[axis]);
       const [dx, dy, dz] = delta, lengthSquared = dx * dx + dy * dy + dz * dz;
@@ -45,7 +44,6 @@ export function buildLumenMesh(paths, step = 0.65, tissue) {
             const distance = Math.hypot(px - t * dx, py - t * dy, pz - t * dz);
             const id = gridIndex(x, y, z);
             field[id] = Math.min(field[id], distance - radius);
-            if (center) center[id] = Math.min(center[id], distance);
           }
         }
       }
@@ -54,18 +52,11 @@ export function buildLumenMesh(paths, step = 0.65, tissue) {
 
   const joined = fields.shared;
   for (let id = 0; id < count; id++) {
-    let air = fields.airway[id], gi = fields.digestive[id];
-    if (air < step && gi < step) {
-      // Nearby synthetic routes can overlap elsewhere (e.g. bronchi and
-      // stomach). Keep a wall between their nearest centerlines. The shared
-      // pharynx still forms the intentional connection.
-      const towardAir = (centers.digestive[id] - centers.airway[id]) / 2;
-      const wall = step * 1.5;
-      const airLimit = Math.min(wall - towardAir, step - gi);
-      const giLimit = Math.min(wall + towardAir, step - air);
-      air = Math.max(air, airLimit);
-      gi = Math.max(gi, giLimit);
-    }
+    // Preserve the bronchial wall. Trim overlapping digestive geometry
+    // outside a separating shell. The shared pharynx
+    // still opens both routes at their intended junction.
+    const air = fields.airway[id];
+    const gi = Math.max(fields.digestive[id], 1.5 * step - air);
     joined[id] = Math.min(joined[id], air, gi);
   }
 
@@ -78,8 +69,8 @@ export function buildLumenMesh(paths, step = 0.65, tissue) {
         for (let x = 1; x < nx - 1; x++) {
           const id = gridIndex(x,y,z);
           if (joined[id] > step) continue;
-          const {folds,hood} = tissue.sample(min[0]+x*step,py,pz);
-          joined[id] = Math.max(joined[id], -Math.min(folds,hood));
+          const {folds,hood,posteriorMounds} = tissue.sample(min[0]+x*step,py,pz);
+          joined[id] = Math.max(joined[id], -Math.min(folds,hood,posteriorMounds));
         }
       }
     }

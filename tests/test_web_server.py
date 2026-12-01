@@ -112,9 +112,12 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.request(f"/api/web/sensor?sid={sid}", "POST", probe, packet)[0], 200)
         received = self.request(f"/api/web/sensor?sid={sid}", token=session["pc_token"])[1]
         self.assertEqual(received["yaw"], 12)
-        sim = {"segment": "trachea", "u": .4, "bendX": 2, "bendY": 3, "roll": 4, "depth": 20}
+        sim = {"segment": "trachea", "u": .4, "bendX": 2, "bendY": 3, "roll": 4, "depth": 20, "breathingMs": 1250}
         self.assertEqual(self.request(f"/api/web/state?sid={sid}", "POST", session["pc_token"], sim)[0], 200)
         self.assertEqual(self.request(f"/api/web/state?sid={sid}", token=probe)[1]["segment"], "trachea")
+        self.assertEqual(self.request(f"/api/web/state?sid={sid}", token=probe)[1]["breathingMs"], 1250)
+        self.assertEqual(self.request(f"/api/web/state?sid={sid}", "POST", session["pc_token"],
+                                      {**sim, "breathingMs": -1})[0], 400)
         self.assertEqual(self.request(f"/api/web/state?sid={sid}", token=session["pc_token"])[0], 403)
         self.assertEqual(self.request(f"/api/web/sensor?sid={sid}", "POST", session["pc_token"], packet)[0], 403)
 

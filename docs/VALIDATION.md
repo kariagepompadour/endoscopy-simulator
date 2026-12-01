@@ -2,6 +2,14 @@
 
 ## Executed 2026-12-02
 
+- Reproduced the jagged black patch near the left main bronchus at 101.6
+  model units of insertion and 42° vertical bend. The patch was absent after
+  rebuilding the partition. Visually checked the main, lobar and segmental
+  forks represented in the model. The overlap regression test also checks
+  that the airway wall retains its radius.
+- At a fixed laryngeal viewpoint, observed the glottic gap widen and narrow
+  as the folds moved. A paired phone browser tab rendered the same cycle.
+
 - In local Chromium, verified pre-entry labels at the laryngeal and
   esophageal inlets, the main bronchi, right upper lobe and bronchus
   intermedius, and RB1–RB3. At the pharyngeal fork, a 180-degree roll
@@ -12,7 +20,8 @@
   and separation of tilt and twist in the neutral phone frame.
 - A rightward PC input moved existing landmarks left, and an upward
   input moved them down. The new sensor transform is pending physical
-  iPhone and Android testing. Dimensions and motion await validation.
+  iPhone and Android testing. The synthetic model's dimensions and motion
+  await anatomical validation.
 
 - In-app Chromium confirmed the left control panel and right scope view at
   desktop width and the view above the controls at a 390 px viewport.

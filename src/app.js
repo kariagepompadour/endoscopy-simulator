@@ -5,7 +5,8 @@ import {descendants,entryWarning,recordProgress,startAttempt,targets} from './le
 import {initialPosition,moveAlongRoute,selectBranch} from './navigation.mjs';
 import {buildLumenMesh} from './lumen-mesh.mjs';
 import {deviceRotation,relativePhonePose} from './phone-orientation.mjs';
-import {laryngealTissue} from './larynx.mjs';
+import {breathingDisplacement,breathingOpening,laryngealTissue} from './larynx.mjs';
+import {addMucosalTexture} from './mucosa.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
 setLanguage(lang);
@@ -14,6 +15,7 @@ const state={...initialPosition(),bendX:0,bendY:0,roll:0,observedG:new Set(),obs
 const keyStep=0.8, dragScale=0.045, scrollScale=0.024, holdSpeed=16;
 let segmentLengths;
 let relay=null,lastFrame=performance.now(),fpsSmooth=60,advanceHeld=0,dragY=null;
+const breathingStart=performance.now();
 
 class ScopeView{
   constructor(canvas){
@@ -24,8 +26,10 @@ class ScopeView{
     this.projectedAnchor=new THREE.Vector3();
     this.anchorDirection=new THREE.Vector3();
     this.lastLabelCheck=0;
+    this.reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
     this.camera=new THREE.PerspectiveCamera(96,1,.12,75);this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     const wet=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.43,metalness:0,clearcoat:.40,clearcoatRoughness:.29,side:THREE.BackSide});
+    addMucosalTexture(wet);
     this.curves={};this.lengths={};
     const paths=[];
     for(const [id,s] of Object.entries(segments)){
@@ -53,9 +57,25 @@ class ScopeView{
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3));
     const colors=new Float32Array(vertices.length);
-    const mucosa=new THREE.Color(0xb44149), fold=new THREE.Color(0xf6c0b0), color=new THREE.Color();
-    foldTints.forEach((weight,i)=>color.copy(mucosa).lerp(fold,.70*weight).toArray(colors,i*3));
+    const breathingOffsets=new Float32Array(vertices.length);
+    const textureWeights=new Float32Array(vertices.length/3);
+    const mucosa=new THREE.Color(0xb44149), laryngealMucosa=new THREE.Color(0xb75b5c);
+    const fold=new THREE.Color(0xf5d1c0), color=new THREE.Color();
+    const vertex=new THREE.Vector3();
+    for(let i=0;i<textureWeights.length;i++){
+      const offset=i*3;
+      delta.fromArray(vertices,offset).sub(origin);
+      const x=delta.dot(right), front=delta.dot(anterior), along=delta.dot(forward);
+      const envelope=Math.exp(-((along/6)**4)-((front/4.4)**4)-((x/4.2)**4));
+      textureWeights[i]=envelope;
+      const tint=.76*foldTints[i]*Math.exp(-((x/2.0)**2));
+      color.copy(mucosa).lerp(laryngealMucosa,.85*envelope).lerp(fold,tint).toArray(colors,offset);
+      vertex.copy(right).multiplyScalar(breathingDisplacement(x,front,along)).toArray(breathingOffsets,offset);
+    }
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geometry.setAttribute('larynxTextureWeight',new THREE.BufferAttribute(textureWeights,1));
+    geometry.morphAttributes.position=[new THREE.BufferAttribute(breathingOffsets,3)];
+    geometry.morphTargetsRelative=true;
     geometry.setIndex(new THREE.BufferAttribute(indices,1));
     this.lumen=new THREE.Mesh(geometry,wet);
     this.scene.add(this.lumen);
@@ -64,12 +84,13 @@ class ScopeView{
     new ResizeObserver(()=>this.resize()).observe(canvas);
   }
   resize(){const r=this.canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);this.renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);this.renderer.setPixelRatio(d);this.camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);this.camera.updateProjectionMatrix()}
-  render(s){
+  render(s,elapsedMs){
     const curve=this.curves[s.segment],u=Math.min(1,Math.max(0,s.u)),pos=curve.getPointAt(u),tan=curve.getTangentAt(u).normalize();
     this.camera.position.copy(pos);this.camera.up.set(0,1,0);this.camera.lookAt(pos.clone().add(tan));
     // Tight sections receive less light to retain the shape of nearby tissue.
     this.light.intensity=95*Math.min(1,(segments[s.segment].r/4.8)**1.8);
     const q=this.camera.quaternion.clone(),local=new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(s.bendY*.45),THREE.MathUtils.degToRad(-s.bendX*.45),THREE.MathUtils.degToRad(s.roll),'YXZ'));this.camera.quaternion.copy(q.multiply(local));
+    this.lumen.morphTargetInfluences[0]=this.reduceMotion.matches?.5:breathingOpening(elapsedMs);
     this.renderer.render(this.scene,this.camera);
     this.renderOpeningLabels(s);
   }
@@ -321,7 +342,8 @@ async function notifyState(force=false){
   current.lastState=now;
   const {segment,u,bendX,bendY,roll,depth}=state;
   try{
-    await api(`state?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token,headers:{'Content-Type':'application/json'},body:JSON.stringify({segment,u,bendX,bendY,roll,depth})});
+    const breathingMs=now-breathingStart;
+    await api(`state?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token,headers:{'Content-Type':'application/json'},body:JSON.stringify({segment,u,bendX,bendY,roll,depth,breathingMs})});
   }catch{}finally{current.sending=false}
 }
 
@@ -342,6 +364,7 @@ async function phoneMode(){
   const view=new ScopeView($('phoneScope')),params=new URLSearchParams(location.search);
   const sid=encodeURIComponent(params.get('sid')||''),pairToken=new URLSearchParams(location.hash.slice(1)).get('token');
   let probeToken=null,seq=0,zeroSeq=0,sample=null,neutral=null;
+  let phoneBreathingStart=breathingStart;
   const updatePhoneLabels=()=>updateAnatomyLabels('phoneAnatomyNames','phoneLocation','phoneBranch');
   bindAnatomyToggle('phoneAnatomyNames',updatePhoneLabels);
   updatePhoneLabels();
@@ -387,6 +410,7 @@ async function phoneMode(){
       const d=await api(`state?sid=${sid}`,{token:probeToken});
       if(d.state_active&&segments[d.segment]){
         Object.assign(state,d);
+        if(Number.isFinite(d.breathingMs))phoneBreathingStart=performance.now()-d.breathingMs;
         updatePhoneLabels();
       }
       status('phoneStatus',d.state_active?'mirrorLive':'mirrorWaiting');
@@ -426,10 +450,10 @@ async function phoneMode(){
       }catch(error){return connectionError(error)}
     },700);
   }catch{status('phoneStatus','rescan')}
-  (function frame(){view.render(state);requestAnimationFrame(frame)})();
+  (function frame(){view.render(state,performance.now()-phoneBreathingStart);requestAnimationFrame(frame)})();
 }
 
 if(isPhone){phoneMode()}else{
   const view=new ScopeView($('scope'));segmentLengths=view.lengths;populateLists();bindControls();initPairing();updateUI();
-  (function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(advanceHeld)move(advanceHeld*dt*holdSpeed);view.render(state);notifyState();fpsSmooth=fpsSmooth*.94+(1/Math.max(dt,.001))*.06;$('fps').textContent=`${Math.round(fpsSmooth)} fps`;requestAnimationFrame(frame)})(performance.now());
+  (function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(advanceHeld)move(advanceHeld*dt*holdSpeed);view.render(state,now-breathingStart);notifyState();fpsSmooth=fpsSmooth*.94+(1/Math.max(dt,.001))*.06;$('fps').textContent=`${Math.round(fpsSmooth)} fps`;requestAnimationFrame(frame)})(performance.now());
 }

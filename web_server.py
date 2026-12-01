@@ -271,7 +271,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         return self.json(403, {"error": "Invalid session"})
                     if data.get("segment") not in ALLOWED_SEGMENTS or not all(finite(data.get(k)) for k in ("u", "bendX", "bendY", "roll", "depth")):
                         raise ValueError("Invalid simulation state")
+                    breathing_ms = data.get("breathingMs", 0)
+                    if not finite(breathing_ms) or breathing_ms < 0:
+                        raise ValueError("Invalid breathing state")
                     item["state"] = {k: data[k] for k in ("segment", "u", "bendX", "bendY", "roll", "depth")}
+                    item["state"]["breathingMs"] = breathing_ms
                     item["state_at"] = time.monotonic()
                     return self.json(200, {"ok": True})
         except (ValueError, json.JSONDecodeError) as exc:

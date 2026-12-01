@@ -12,17 +12,19 @@ keeping controls and education state independent.
 
 The renderer uses a 96° camera and a camera-mounted PointLight. It samples
 the Catmull-Rom centerlines to construct a single interior wall surface from
-the union of capsule volumes. A partition keeps the airway and digestive
-volumes separate where they approach each other downstream of the shared
-pharynx. The modeled terminals are closed. Motion follows the centerline.
+the union of capsule volumes. Where the airway and digestive volumes overlap
+downstream of the shared pharynx, the digestive volume is trimmed around the
+airway to preserve the bronchial wall and leave a partition. The modeled
+terminals are closed. Motion follows the centerline.
 Physical wall contact, loop formation, friction, and tip deflection remain
 outside the prototype. The shape is procedural and awaits anatomical review.
 
 The synthetic larynx uses two tapered folds, an open glottic gap, and a
-rounded epiglottic contour. UAAL annotations served as a visual reference.
-The shape uses authored dimensions and a fixed opening. Local smoothing
-preserves the sampled inside/outside classification.
-[UAAL paper](https://doi.org/10.1038/s41597-025-06169-0)
+rounded epiglottic contour and arytenoid mounds. UAAL annotations served as a
+visual reference. Pale fold edges and procedural mucosal texture help distinguish
+the laryngeal landmarks. The glottic gap widens and narrows in a simplified
+breathing cycle. Local smoothing preserves the sampled inside/outside
+classification. [UAAL paper](https://doi.org/10.1038/s41597-025-06169-0)
 
 Opening labels project centerline anchors into the scope view and use a
 wall intersection check to omit occluded anchors. The phone controller
@@ -49,8 +51,8 @@ cardiac successor. Each session has separate PC, invitation and probe tokens.
 The invitation is placed in the URL fragment, a phone creates a short-lived
 claim, and the PC approves a matching six-digit code. Sensor and simulation
 state endpoints enforce roles. Sessions expire and live only in one process.
-The phone renders the same deterministic scene from synchronized state; pixels
-are not video-streamed.
+The phone renders the same scene from synchronized scope position and
+breathing phase.
 
 ## Future colonoscopy
 

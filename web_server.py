@@ -8,6 +8,7 @@ fragment so it is not sent in HTTP referrers or access logs).
 from __future__ import annotations
 
 import argparse
+import gzip
 import hmac
 import http.server
 import ipaddress
@@ -23,6 +24,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
+AIRWAY_ASSETS = {
+    "/assets/airway/aeropath-04.obj": "text/plain",
+    "/assets/airway/aeropath-04.json": "application/json",
+}
 SESSION_TTL, UNPAIRED_TTL, CLAIM_TTL = 3600, 180, 90
 SENSOR_TTL, STATE_TTL = 1.5, 2
 MAX_BODY, MAX_SESSIONS, MAX_PER_CLIENT, MAX_PER_MINUTE = 4096, 200, 20, 30
@@ -128,6 +133,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.json(200, {"ok": True})
         if path == "/":
             path = "/index.html"
+        if path in AIRWAY_ASSETS:
+            return self.serve_airway_asset(path)
         decoded = unquote(path)
         candidate = (ROOT / decoded.lstrip("/")).resolve()
         allowed = candidate in {ROOT / "index.html", ROOT / "airway-review.html"} or (
@@ -141,6 +148,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith(("text/", "application/json")) else ""))
         self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(payload)
+
+    def serve_airway_asset(self, path):
+        asset = ROOT / (path.lstrip("/") + ".gz")
+        if not asset.is_file():
+            return self.json(404, {"error": "Not found"})
+        encodings = (value.strip().lower().partition(";")
+                     for value in self.headers.get("Accept-Encoding", "").split(","))
+        use_gzip = any(name.strip() == "gzip" and not quality for name, _, quality in encodings)
+        payload = asset.read_bytes()
+        if not use_gzip:
+            payload = gzip.decompress(payload)
+        self.send_response(200)
+        self.send_header("Content-Type", AIRWAY_ASSETS[path] + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Vary", "Accept-Encoding")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(payload)

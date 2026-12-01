@@ -7,10 +7,13 @@ import {buildLumenMesh} from './lumen-mesh.mjs';
 import {deviceRotation,relativePhonePose} from './phone-orientation.mjs';
 import {breathingDisplacement,breathingOpening,laryngealTissue,vestibularEdgeTint,vocalEdgeTint} from './larynx.mjs';
 import {addMucosalTexture} from './mucosa.mjs';
+import {ScopeOverview} from './scope-overview.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
 setLanguage(lang);
 const airway=descendants(segments,'larynx'),digestive=descendants(segments,'esophagus');
+const digestiveWallLabels={esophagus:'esophagealWall',stomach:'gastricWall',duodenum:'duodenalWall'};
+const digestiveWallProbes=[[.42,-.30],[-.42,-.30],[.25,.48]];
 const state={...initialPosition(),bendX:0,bendY:0,roll:0,observedG:new Set(),observedA:new Set(),guide:true,mode:'explore',attempt:startAttempt(targets[0])};
 const keyStep=0.8, dragScale=0.045, scrollScale=0.024, holdSpeed=16;
 let segmentLengths;
@@ -25,6 +28,7 @@ class ScopeView{
     this.rayHits=[];
     this.projectedAnchor=new THREE.Vector3();
     this.anchorDirection=new THREE.Vector3();
+    this.wallProbe=new THREE.Vector2();
     this.lastLabelCheck=0;
     this.reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
     this.camera=new THREE.PerspectiveCamera(96,1,.12,75);this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -99,13 +103,16 @@ class ScopeView{
     const q=this.camera.quaternion.clone(),local=new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(s.bendY*.45),THREE.MathUtils.degToRad(-s.bendX*.45),THREE.MathUtils.degToRad(s.roll),'YXZ'));this.camera.quaternion.copy(q.multiply(local));
     this.lumen.morphTargetInfluences[0]=this.reduceMotion.matches?.5:breathingOpening(elapsedMs);
     this.renderer.render(this.scene,this.camera);
-    this.renderOpeningLabels(s);
+    this.renderAnatomyMarkers(s);
+    this.overview?.render(this.camera);
   }
 
-  renderOpeningLabels(s){
-    const {next}=segments[s.segment];
-    const distanceToFork=(1-s.u)*this.lengths[s.segment];
-    this.openingLabels.hidden=!s.guide||next.length<2||distanceToFork>15;
+  renderAnatomyMarkers(s){
+    const {next,r}=segments[s.segment];
+    const inDigestiveRoute=digestive.has(s.segment);
+    const distanceToExit=(1-s.u)*this.lengths[s.segment];
+    const showExits=(inDigestiveRoute||next.length>1)&&next.length>0&&distanceToExit<=15;
+    this.openingLabels.hidden=!s.guide||(!inDigestiveRoute&&!showExits);
     if(this.openingLabels.hidden){
       this.labelPose=null;
       return;
@@ -120,27 +127,66 @@ class ScopeView{
       this.labelSegment=s.segment;
       this.openingLabels.replaceChildren();
       this.markers=next.map(id=>{
-        const marker=document.createElement('div');
-        marker.className='opening-label';
-        marker.dataset.segment=id;
-        marker.hidden=true;
-        const name=document.createElement('span');
-        marker.append(name);
-        this.openingLabels.append(marker);
-        const anchors=[1.8,1.25,2.5].map(scale=>
-          this.curves[id].getPointAt(Math.min(.8,scale*segments[id].r/this.lengths[id])));
-        return {id,marker,name,anchors};
+        const childRadius=segments[id].r;
+        // In the synthetic stomach the broad chamber overlaps the early
+        // pyloric path. Aim farther down that path to point toward the outlet.
+        const distances=inDigestiveRoute&&id==='pylorus'
+          ? [r,r+childRadius]
+          : [1.8,1.25,2.5].map(scale=>scale*childRadius);
+        const maxProgress=inDigestiveRoute?.88:.8;
+        const anchors=distances.map(distance=>
+          this.curves[id].getPointAt(Math.min(maxProgress,distance/this.lengths[id])));
+        return {...this.createMarker(id),id,anchors};
       });
+      this.wallMarker=inDigestiveRoute?this.createMarker(s.segment,'current'):null;
     }
-    for(const {id,marker,name,anchors} of this.markers){
-      const position=this.visibleOpening(anchors);
-      marker.hidden=!position;
-      if(!position)continue;
-      name.textContent=id==='larynx'?t('laryngealOpening'):id==='esophagus'?t('esophagealOpening'):label(id);
-      marker.style.left=`${(position.x+1)*50}%`;
-      marker.style.top=`${(1-position.y)*50}%`;
-      marker.classList.toggle('label-left',position.x>.24);
+    let exitVisible=false;
+    for(const entry of this.markers){
+      const {id,anchors}=entry;
+      const position=showExits?this.visibleOpening(anchors):null;
+      const title=id==='larynx'?t('laryngealOpening'):id==='esophagus'?t('esophagealOpening'):
+        id==='duodenum'?t('duodenalEntrance'):label(id);
+      this.placeMarker(entry,position,title);
+      exitVisible ||= Boolean(position);
     }
+    if(this.wallMarker){
+      const key=digestiveWallLabels[s.segment];
+      this.placeMarker(this.wallMarker,exitVisible?null:this.visibleDigestiveWall(r),
+        key?t(key):label(s.segment));
+    }
+  }
+
+  createMarker(id,kind='opening'){
+    const marker=document.createElement('div');
+    marker.className='opening-label';
+    marker.dataset.segment=id;
+    marker.dataset.kind=kind;
+    marker.hidden=true;
+    const name=document.createElement('span');
+    marker.append(name);
+    this.openingLabels.append(marker);
+    return {marker,name};
+  }
+
+  placeMarker({marker,name},position,title){
+    marker.hidden=!position;
+    if(!position)return;
+    name.textContent=title;
+    marker.style.left=`${(position.x+1)*50}%`;
+    marker.style.top=`${(1-position.y)*50}%`;
+    marker.classList.toggle('label-left',position.x>.24);
+  }
+
+  visibleDigestiveWall(radius){
+    for(const [x,y] of digestiveWallProbes){
+      this.raycaster.setFromCamera(this.wallProbe.set(x,y),this.camera);
+      this.raycaster.near=this.camera.near;
+      this.raycaster.far=radius*3;
+      this.rayHits.length=0;
+      this.raycaster.intersectObject(this.lumen,false,this.rayHits);
+      if(this.rayHits.length)return this.wallProbe;
+    }
+    return null;
   }
 
   visibleOpening(anchors){
@@ -239,6 +285,28 @@ function bindControls(){
     move(-e.deltaY*scale*scrollScale);
   },{passive:false});
   addEventListener('keydown',e=>{if($('help-dialog').open||e.target.matches('input,select'))return;const k=e.key.toLowerCase();if(k==='w')move(keyStep);if(k==='s')move(-keyStep);if(e.key==='ArrowLeft')state.bendX=Math.max(-60,state.bendX-3);if(e.key==='ArrowRight')state.bendX=Math.min(60,state.bendX+3);if(e.key==='ArrowUp')state.bendY=Math.min(60,state.bendY+3);if(e.key==='ArrowDown')state.bendY=Math.max(-60,state.bendY-3);if(k==='q')state.roll-=4;if(k==='e')state.roll+=4;updateUI()});
+}
+
+function initScopeOverview(view){
+  const toggle=$('toggleScopeOverview'),panel=$('scopeOverviewPanel');
+  const canvas=$('scopeOverview'),resetView=$('resetScopeOverview');
+  try{
+    const route=['oral','pharynx',...digestive].flatMap(id=>
+      view.curves[id].getSpacedPoints(Math.ceil(view.lengths[id])));
+    const overview=new ScopeOverview(THREE,canvas,resetView,view.lumen.geometry,route);
+    view.overview=overview;
+    toggle.addEventListener('click',()=>{
+      const visible=panel.hidden;
+      panel.hidden=!visible;
+      $('scopeViews').toggleAttribute('data-overview',visible);
+      toggle.setAttribute('aria-pressed',String(visible));
+      view.overview=visible?overview:null;
+    });
+  }catch{
+    canvas.hidden=true;
+    resetView.disabled=toggle.disabled=true;
+    $('scopeOverviewStatus').hidden=false;
+  }
 }
 
 async function api(path,{token,...options}={}){
@@ -461,6 +529,6 @@ async function phoneMode(){
 }
 
 if(isPhone){phoneMode()}else{
-  const view=new ScopeView($('scope'));segmentLengths=view.lengths;populateLists();bindControls();initPairing();updateUI();
+  const view=new ScopeView($('scope'));segmentLengths=view.lengths;populateLists();bindControls();initScopeOverview(view);initPairing();updateUI();
   (function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(advanceHeld)move(advanceHeld*dt*holdSpeed);view.render(state,now-breathingStart);notifyState();fpsSmooth=fpsSmooth*.94+(1/Math.max(dt,.001))*.06;$('fps').textContent=`${Math.round(fpsSmooth)} fps`;requestAnimationFrame(frame)})(performance.now());
 }

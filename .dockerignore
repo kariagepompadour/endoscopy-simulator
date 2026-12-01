@@ -11,3 +11,8 @@ src/**
 !src/*.mjs
 !src/*.css
 !src/*.json
+!assets/
+assets/**
+!assets/airway/
+!assets/airway/aeropath-04.obj.gz
+!assets/airway/aeropath-04.json.gz

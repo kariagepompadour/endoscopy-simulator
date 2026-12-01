@@ -16,6 +16,8 @@ python3 web_server.py
 
 - 消化管・気道を連続させた合成内腔と操作者による分岐選択
 - Three.js広角描画、先端光源、距離減衰、湿潤感の基礎表現
+- 内視鏡映像と同時に表示する外観、先端位置と視線方向
+- AeroPath症例4を自動で開く実CT気道モードと同期外観
 - 中心線拘束による試作段階の壁貫通防止
 - PC単独操作、スマホ姿勢入力、基準姿勢リセット
 - QRセッション、PC承認、役割別トークン、PC/スマホ状態同期
@@ -24,13 +26,13 @@ python3 web_server.py
 - 十二指腸・5つの区域気管支への到達課題と、進行を止めない誤挿入警告・回数記録
 - Python標準ライブラリのみのサーバーと自動テスト
 
-送気・吸引ボタンは表示のみです。疾患、蠕動、実際の胃膨張、Jターン力学、検証済み衝突応答、患者由来3Dモデルは未実装です。
+送気・吸引ボタンは表示のみです。疾患、蠕動、実際の胃膨張、Jターン力学、検証済み衝突応答は未実装です。
 
-ソースコードはMITです。参照データはMITの対象外で、`.gitignore` により除外され、サーバーからも配信されません。[解剖データ出典](docs/ANATOMY_SOURCES_JA.md)、[設計](docs/DESIGN_JA.md)、[検証](docs/VALIDATION_JA.md)を参照してください。GitHub push・公開デプロイは行っていません。
+ソースコードはMITです。実CT気道モードにはAeroPath症例4から派生した気道形状と経路を同梱しています。出典・ライセンスは [NOTICE.md](NOTICE.md) に記載しています。参照元のCTや画像はGit・配信対象から除外しています。[解剖データ出典](docs/ANATOMY_SOURCES_JA.md)・[設計](docs/DESIGN_JA.md)・[検証](docs/VALIDATION_JA.md)
 
 ## GitHubとRenderでのベータ検証
 
-GitHubのソースリポジトリに連携したRenderのDocker Web ServiceをHTTPS検証環境とします。`render.yaml` で無料プラン、手動デプロイ、ヘルスチェック `/healthz` を指定しています。Dockerのビルド対象とイメージは、実行時のソースとライセンス表示に限定します。PCとスマホで同じRenderのHTTPSアドレスを使用し、[実機検証ガイド](docs/DEVICE_TESTING_JA.md)の手順で確認します。
+GitHubのソースリポジトリに連携したRenderのDocker Web ServiceをHTTPS検証環境とします。`render.yaml` で無料プラン、手動デプロイ、ヘルスチェック `/healthz` を指定しています。Dockerイメージには、実行時のソース、ライセンス表示、圧縮した気道形状と経路のみを収録します。PCとスマホで同じRenderのHTTPSアドレスを使用し、[実機検証ガイド](docs/DEVICE_TESTING_JA.md)の手順で確認します。
 
 無料サービスが休止・再起動した場合は、起動を待って新しいQRコードで接続し直します。ペアリング情報はサーバーのメモリに保持されます。[Renderの設定仕様](https://render.com/docs/blueprint-spec)・[無料プランの動作](https://render.com/docs/free)
 

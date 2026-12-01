@@ -1,29 +1,28 @@
 import {aimedBranch, branchAimPoints, caseFilePair, parseMesh, parseReport, pointAt,
         reviewPosition, startPractice, traversedPoints, updatePractice} from './airway-review-data.mjs';
+import {createScopePoseMarker, fitOverviewCamera} from './scope-overview.mjs';
 
 const text = {
   ja: {
-    home: 'シミュレーターへ戻る', title: '実CT由来の気道経路レビュー',
-    empty: '2つのローカルファイルを選ぶと、気道内の映像が表示されます。',
+    home: '合成モデルに切り替える', title: '実CT気道モード',
+    caseTitle: '使用するデータ', loadBuiltin: '症例4を読み込む',
     load: 'ローカルファイルを開く', caseFiles: 'OBJとJSONを同時に選択',
     controls: '経路操作', diameter: '球形先端の試験直径', route: '経路', distance: '経路上の距離',
     back: '戻る', forward: '進む', reset: '始点へ',
     keys: 'W/S・ホイール・スライダーで移動。画面のドラッグや矢印キーで視線を動かします。',
     lookReset: '視線を正面へ', aimSelect: '照準の経路を選ぶ',
-    inside: '内視鏡', overview: '外観・現在位置', switchView: '表示切替',
-    overviewKey: '黄色＝先端　水色＝移動済み　白＝候補経路',
-    overviewKeys: 'ドラッグや矢印キーで外観を回転。内視鏡表示に戻っても挿入位置は同じです。',
-    overviewReset: '外観の向きを戻す',
+    inside: '内視鏡', overview: '外観・現在位置',
+    overviewKey: '黄色：先端と視線　水色：移動済み　白：候補経路',
+    overviewReset: '向きを戻す',
     helpTitle: '使い方', helpClose: '閉じる',
-    helpLoad: '症例4のファイルを読み込む',
-    helpLocation: '「ファイル選択」を押し、手元のプロジェクトの assets/models/generated フォルダにある次の2ファイルを開きます。Macは⌘、WindowsはCtrlを押しながらクリックすると、両方を同時に選べます。',
-    helpLocalOnly: '公開アプリでは、この2ファイルを手元に用意してから開きます。',
+    helpLoad: '症例4を開く',
+    helpLocation: '画面を開くと症例4が自動で読み込まれます。手元に対応するデータがあれば「ローカルファイルを開く」からOBJとJSONを一緒に選べます。',
     helpStart: '試験直径を選んで進む',
     helpDiameter: '症例4では、まず6 mmを選んで「進む」を押します。W/S、ホイール、スライダーでも移動できます。7・8 mmでは確認済みの経路がないため、移動できません。',
     helpFork: '分岐で候補経路を選ぶ',
     helpRoute: '分岐で止まったら「候補経路 1」か「候補経路 2」を選び、もう一度「進む」を押します。分岐の手前まで戻ると、もう一方を試せます。',
     helpView: '外観で先端の位置を確認する',
-    helpOverview: '「外観・現在位置」では黄色い点が先端を示します。映像をドラッグすると向きが変わり、「内視鏡」を押すと同じ位置の内視鏡映像に戻ります。',
+    helpOverview: '外観の黄色い点が先端、矢印が視線を示します。内視鏡映像のドラッグで視線を変え、外観のドラッグでモデルを回転できます。',
     helpPractice: '「到達課題」で目標経路を選ぶと、始点からその経路の終点を目指す練習ができます。',
     practice: '到達課題', goal: '目標経路', explore: '自由探索',
     practiceUnavailable: 'このデータと試験直径では到達課題を選べません。',
@@ -34,7 +33,9 @@ const text = {
     practiceComplete: (name) => `${name}の終点に到達しました。`,
     practiceCount: (n) => `目標外への進入回数：${n}`,
     limits: '実CT由来の固定経路です。気管支の正式名称、シャフトの曲がり、組織の変形、臨床での通過性は未検証です。',
-    waiting: 'ファイルはこのブラウザ内で処理します。', loading: '読み込み中…',
+    adapted: '症例4の気道マスクからメッシュと経路を作成。',
+    loading: '読み込み中…',
+    builtinFailed: '症例4を読み込めませんでした。再読み込みできます。',
     invalid: 'ファイルを読み込めません。対応するAeroPathのOBJと通過判定JSONを選んでください。',
     graphics: '3D描画を初期化できませんでした。WebGLとネット接続を確認してください。',
     ready: (id) => `AeroPath 症例 ${id} を読み込みました。`,
@@ -46,27 +47,25 @@ const text = {
     routeName: (i) => `候補経路 ${i + 1}`,
   },
   en: {
-    home: 'Back to simulator', title: 'CT-derived airway route review',
-    empty: 'Choose both local files to view the airway from inside.',
+    home: 'Switch to synthetic model', title: 'CT airway mode',
+    caseTitle: 'Case data', loadBuiltin: 'Load case 4',
     load: 'Open local files', caseFiles: 'Choose the OBJ and JSON together',
     controls: 'Route controls', diameter: 'Test sphere diameter', route: 'Route', distance: 'Distance along route',
     back: 'Back', forward: 'Forward', reset: 'Return to start',
     keys: 'Move with W/S, the wheel, or the slider. Drag the view or use arrow keys to look around.',
     lookReset: 'Center view', aimSelect: 'Select aimed route',
-    inside: 'Endoscope', overview: 'Overview', switchView: 'Switch view',
-    overviewKey: 'Yellow: tip · Cyan: traversed · White: candidate paths',
-    overviewKeys: 'Drag or use arrow keys to rotate. Switching views preserves the current position.',
-    overviewReset: 'Reset overview angle',
+    inside: 'Endoscope', overview: 'Overview',
+    overviewKey: 'Yellow: tip and gaze · Cyan: traversed · White: candidate paths',
+    overviewReset: 'Reset angle',
     helpTitle: 'How to use', helpClose: 'Close',
-    helpLoad: 'Load the two case 4 files',
-    helpLocation: 'Open the file picker and select the two files below from the assets/models/generated folder in your local project. Hold Command on Mac or Ctrl on Windows to select both at once.',
-    helpLocalOnly: 'Have both files on your device before opening them in the hosted app.',
+    helpLoad: 'Open case 4',
+    helpLocation: 'Case 4 loads automatically. Use Open local files to select a matching OBJ and JSON pair from your device.',
     helpStart: 'Set the test diameter and advance',
     helpDiameter: 'For case 4, start with 6 mm and select Forward. W/S, the mouse wheel, and the slider also move the scope. No path was verified at 7 or 8 mm, so movement is disabled at those sizes.',
     helpFork: 'Choose a route at the fork',
     helpRoute: 'When you stop at the fork, choose Candidate route 1 or Candidate route 2 and select Forward again. Back up past the fork to try the other route.',
     helpView: 'Find the scope tip in Overview',
-    helpOverview: 'In Overview, the yellow dot marks the tip. Drag the view to rotate it. Select Endoscope to return to the view from the same position.',
+    helpOverview: 'The yellow dot marks the tip and the arrow shows where it is looking. Drag the endoscope view to change your gaze or drag the overview to rotate the model.',
     helpPractice: 'Choose a target route in Navigation practice to start at the beginning and aim for that route’s endpoint.',
     practice: 'Navigation practice', goal: 'Target route', explore: 'Free exploration',
     practiceUnavailable: 'No navigation task is available for this file and test diameter.',
@@ -77,7 +76,9 @@ const text = {
     practiceComplete: (name) => `You reached the end of ${name}.`,
     practiceCount: (n) => `Non-target route entries: ${n}`,
     limits: 'This view follows fixed CT-derived paths. Formal branch labels, shaft bending, tissue deformation and clinical passability are pending review.',
-    waiting: 'Files are processed in this browser.', loading: 'Loading…',
+    adapted: 'Mesh and routes derived from the case 4 airway mask.',
+    loading: 'Loading…',
+    builtinFailed: 'Could not load case 4. You can try loading it again.',
     invalid: 'Could not read these files. Select the matching AeroPath OBJ and clearance JSON.',
     graphics: 'Could not initialize 3D rendering. Check WebGL and your internet connection.',
     ready: (id) => `AeroPath case ${id} loaded.`,
@@ -93,22 +94,24 @@ const text = {
 const $ = (id) => document.getElementById(id);
 const caseInput = $('airway-files');
 const canvas = $('airway-screen');
-const overlay = $('review-overlay');
+const overviewCanvas = $('airway-overview');
+const overlays = [$('review-overlay'), $('review-overview-overlay')];
+const builtinButton = $('review-load-builtin');
 const diameter = $('review-diameter');
 const routeSelect = $('review-route');
 const goalSelect = $('review-goal');
 const slider = $('review-distance');
-const controls = [slider, $('review-back'), $('review-forward'), $('review-reset'), $('review-look-reset')];
+const controls = [slider, $('review-back'), $('review-forward'), $('review-reset'),
+  $('review-look-reset'), $('review-overview-reset')];
 const aimOverlay = $('review-aim');
 const markers = $('review-markers');
 const aimButton = $('review-aim-select');
 const look = {yaw: 0, pitch: 0};
 const orbit = {yaw: 0, pitch: 0};
-const viewButtons = [$('review-view-inside'), $('review-view-overview')];
-let overview = false;
 let lang = localStorage.getItem('endoscopy-lang') === 'en' ? 'en' : 'ja';
-let status = 'waiting';
+let status = 'loading';
 let report;
+let builtInLoaded = false;
 let viewer;
 let request = 0;
 let current;
@@ -124,8 +127,6 @@ function localize() {
   const copy = text[lang];
   document.documentElement.lang = lang;
   document.title = copy.title;
-  canvas.setAttribute('aria-label', copy.title);
-  $('review-view-switch').setAttribute('aria-label', copy.switchView);
   document.querySelectorAll('[data-review-text]').forEach((element) => {
     element.textContent = copy[element.dataset.reviewText];
   });
@@ -135,30 +136,31 @@ function localize() {
   if (report) {
     updateOptions();
     moveTo(offset);
-  } else showPractice();
+  } else {
+    showOverlays(copy[status]);
+    showPractice();
+  }
 }
 
 function syncView() {
-  viewButtons.forEach((button, index) => {
-    button.disabled = !current;
-    button.setAttribute('aria-pressed', String(overview === Boolean(index)));
-  });
-  $('review-overview-key').hidden = !overview || !current;
-  $('review-look-reset').textContent = text[lang][overview ? 'overviewReset' : 'lookReset'];
-  document.querySelector('[data-review-text="keys"]').textContent = text[lang][overview ? 'overviewKeys' : 'keys'];
-  aimOverlay.hidden = !choosing || overview;
-  if (overview) aimButton.disabled = true;
+  for (const view of [canvas, overviewCanvas]) view.toggleAttribute('data-look', Boolean(current));
+  aimOverlay.hidden = !choosing;
+  if (!choosing) {
+    highlighted = null;
+    aimButton.disabled = true;
+  }
 }
 
-function setView(next) {
-  if (!current) return;
-  overview = next;
-  syncView();
-  viewer.render(current, offset);
+function showOverlays(message = '') {
+  for (const overlay of overlays) {
+    overlay.hidden = !message;
+    overlay.textContent = message;
+  }
 }
 
 function updateStatus() {
   $('review-status').textContent = status === 'ready' ? text[lang].ready(report.caseId) : text[lang][status];
+  builtinButton.hidden = status === 'loading' || (status === 'ready' && builtInLoaded);
 }
 
 function option(label, value) {
@@ -242,7 +244,6 @@ function moveTo(requested) {
     practice = updatePractice(practice, check, position);
     choosing = Boolean(check.trunk && position.atJunction && choice === null);
     $('review-branch').hidden = !choosing;
-    canvas.toggleAttribute('data-look', Boolean(current));
     routeSelect.value = choice === null ? '' : String(choice);
     routeSelect.disabled = !current || Boolean(check.trunk && !position.atJunction);
     controls.forEach((element) => { element.disabled = !current; });
@@ -251,8 +252,7 @@ function moveTo(requested) {
     const copy = text[lang];
     $('review-result').textContent = !current ? copy.unavailable : choosing ? copy.choose :
       check.trunk && choice === null ? copy.approach : copy.passing;
-    overlay.hidden = Boolean(current);
-    overlay.textContent = current ? '' : copy.unavailable;
+    showOverlays(current ? '' : copy.unavailable);
     syncView();
     if (!current) viewer.clear();
   }
@@ -273,21 +273,22 @@ function selectRoute(index) {
   moveTo(check.trunk ? check.trunk.length : 0);
 }
 
-function adjustLook(yaw, pitch) {
+function adjustLook(yaw, pitch, overview) {
   if (!current) return;
   if (overview) {
     orbit.yaw = (orbit.yaw + yaw) % 360;
     orbit.pitch = Math.max(-75, Math.min(75, orbit.pitch + pitch));
+    viewer.renderOverview(current, offset);
   } else {
     look.yaw = Math.max(-82, Math.min(82, look.yaw + yaw));
     look.pitch = Math.max(-65, Math.min(65, look.pitch + pitch));
+    viewer.render(current, offset);
   }
-  viewer.render(current, offset);
 }
 
-function centerLook() {
+function centerLook(overview) {
   Object.assign(overview ? orbit : look, {yaw: 0, pitch: 0});
-  if (current) viewer.render(current, offset);
+  adjustLook(0, 0, overview);
 }
 
 class AirwayView {
@@ -296,7 +297,9 @@ class AirwayView {
     this.scene = new three.Scene();
     this.camera = new three.PerspectiveCamera(88, 1, 0.08, 90);
     this.overviewScene = new three.Scene();
-    this.overviewCamera = new three.PerspectiveCamera(44, 1, 0.5, 3000);
+    this.overviewCamera = new three.OrthographicCamera();
+    this.overviewCamera.up.set(0, 0, 1);
+    this.overviewAspect = 1;
     const overviewLight = new three.DirectionalLight(0xc9ecff, 2);
     overviewLight.position.set(1, 2, 3);
     this.overviewScene.add(overviewLight, new three.AmbientLight(0xb7c4d9, 1.2));
@@ -306,10 +309,8 @@ class AirwayView {
     });
     this.guideLines = new three.Group();
     this.overviewScene.add(this.guideLines);
-    const tipMaterial = new three.MeshBasicMaterial({color: 0xffdb62, depthTest: false, transparent: true});
-    this.tip = new three.Mesh(new three.SphereGeometry(2.6, 16, 12), tipMaterial);
-    this.tip.renderOrder = 4;
-    this.overviewScene.add(this.tip);
+    this.scopeMarker = createScopePoseMarker(three, 2.3, 20);
+    this.overviewScene.add(this.scopeMarker.object);
     const trailGeometry = new three.BufferGeometry();
     trailGeometry.setAttribute('position', new three.BufferAttribute(new Float32Array(3 * 20000), 3));
     this.trail = new three.Line(trailGeometry, new three.LineBasicMaterial({
@@ -319,23 +320,33 @@ class AirwayView {
     this.trail.renderOrder = 3;
     this.overviewScene.add(this.trail);
     this.renderer = new three.WebGLRenderer({canvas, antialias: true});
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     this.renderer.setClearColor(0x09070b);
+    this.overviewRenderer = new three.WebGLRenderer({canvas: overviewCanvas, antialias: true});
+    this.overviewRenderer.setClearColor(0x080f17);
+    for (const renderer of [this.renderer, this.overviewRenderer]) {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    }
     const light = new three.PointLight(0xffe4d1, 62, 50, 1.6);
     this.camera.add(light);
     this.scene.add(this.camera, new three.AmbientLight(0xffc9c4, 0.23));
     this.material = new three.MeshStandardMaterial({color: 0xb95e62, roughness: 0.46, side: three.BackSide});
-    new ResizeObserver(() => {
-      const {width, height} = canvas.getBoundingClientRect();
-      if (!width || !height) return;
-      this.renderer.setSize(width, height, false);
-      this.camera.aspect = width / height;
-      this.camera.updateProjectionMatrix();
-      this.overviewCamera.aspect = width / height;
-      this.overviewCamera.updateProjectionMatrix();
+    const resize = new ResizeObserver((entries) => {
+      for (const {target, contentRect: {width, height}} of entries) {
+        if (!width || !height) continue;
+        if (target === canvas) {
+          this.renderer.setSize(width, height, false);
+          this.camera.aspect = width / height;
+          this.camera.updateProjectionMatrix();
+        } else {
+          this.overviewRenderer.setSize(width, height, false);
+          this.overviewAspect = width / height;
+        }
+      }
       if (current) this.render(current, offset);
       else this.clear();
-    }).observe(canvas);
+    });
+    resize.observe(canvas);
+    resize.observe(overviewCanvas);
   }
 
   setMesh(mesh) {
@@ -344,6 +355,7 @@ class AirwayView {
     geometry.setAttribute('position', new three.BufferAttribute(mesh.vertices, 3));
     geometry.setIndex(new three.BufferAttribute(mesh.faces, 1));
     geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
     if (this.surface) {
       this.scene.remove(this.surface);
       this.overviewScene.remove(this.overviewSurface);
@@ -358,10 +370,10 @@ class AirwayView {
 
   clear() {
     this.renderer.clear();
+    this.overviewRenderer.clear();
   }
 
   render(path, position) {
-    if (overview) return this.renderOverview(path, position);
     const ahead = Math.min(path.length, position + 6);
     const behind = Math.max(0, position - 3);
     const makeVector = (at) => new this.three.Vector3(...pointAt(path, at));
@@ -387,6 +399,7 @@ class AirwayView {
     this.camera.quaternion.multiply(rotation);
     this.renderer.render(this.scene, this.camera);
     if (aim.length) this.renderAim(aim);
+    this.renderOverview(path, position);
   }
 
   renderOverview(path, position) {
@@ -397,13 +410,11 @@ class AirwayView {
         line.geometry.dispose();
         line.material.dispose();
       }
-      const bounds = new three.Box3();
       const trunkPoints = check.trunk?.points.length ?? 0;
       const guides = [check.trunk, ...check.targets].filter(Boolean);
       for (const guide of guides) {
         const points = guide.points.slice(guide === check.trunk || !trunkPoints ? 0 : trunkPoints - 1)
                                  .map(point => new three.Vector3(...point));
-        for (const point of points) bounds.expandByPoint(point);
         const geometry = new three.BufferGeometry().setFromPoints(points);
         const line = new three.Line(geometry, new three.LineBasicMaterial({
           color: 0xd7e6ed, depthTest: false, transparent: true, opacity: 0.72,
@@ -411,27 +422,17 @@ class AirwayView {
         line.renderOrder = 2;
         this.guideLines.add(line);
       }
-      this.overviewBounds = bounds.getBoundingSphere(new three.Sphere());
       this.lastOverviewCheck = check;
     }
-    const {center, radius} = this.overviewBounds;
-    const yaw = three.MathUtils.degToRad(24 + orbit.yaw);
-    const pitch = three.MathUtils.degToRad(orbit.pitch);
-    const fov = three.MathUtils.degToRad(this.overviewCamera.fov / 2);
-    const halfAngle = Math.min(fov, Math.atan(Math.tan(fov) * this.overviewCamera.aspect));
-    const distance = Math.max(30, radius / Math.sin(halfAngle) * 1.24);
-    const direction = new three.Vector3(Math.sin(yaw) * Math.cos(pitch),
-                                        Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch));
-    this.overviewCamera.position.copy(center).addScaledVector(direction, distance);
-    this.overviewCamera.up.set(0, 0, 1);
-    this.overviewCamera.lookAt(center);
-    this.tip.position.set(...pointAt(path, position));
+    fitOverviewCamera(this.overviewCamera, this.overviewSurface.geometry.boundingBox,
+      this.overviewAspect, 24 + orbit.yaw, orbit.pitch);
+    this.scopeMarker.update(this.camera);
     const visited = traversedPoints(path, position);
     const attribute = this.trail.geometry.getAttribute('position');
     visited.forEach((point, i) => attribute.setXYZ(i, ...point));
     attribute.needsUpdate = true;
     this.trail.geometry.setDrawRange(0, visited.length);
-    this.renderer.render(this.overviewScene, this.overviewCamera);
+    this.overviewRenderer.render(this.overviewScene, this.overviewCamera);
   }
 
   renderAim(aim) {
@@ -455,45 +456,27 @@ class AirwayView {
   }
 }
 
-async function loadFiles() {
+async function loadCase(readPair, builtIn) {
   const id = ++request;
-  const pair = caseFilePair(caseInput.files);
-  report = current = check = undefined;
-  practice = startPractice(null);
-  updateGoals();
-  overview = false;
-  Object.assign(orbit, {yaw: 0, pitch: 0});
-  syncView();
-  choosing = false;
-  drag = undefined;
-  canvas.removeAttribute('data-look');
-  aimOverlay.hidden = true;
-  [...controls, diameter, routeSelect].forEach((element) => { element.disabled = true; });
-  diameter.replaceChildren();
-  routeSelect.replaceChildren();
-  $('review-result').textContent = '';
-  moveTo(0);
-  viewer?.clear();
-  overlay.hidden = false;
-  $('review-branch').hidden = true;
-  overlay.textContent = text[lang].empty;
-  status = pair ? 'loading' : caseInput.files.length ? 'invalid' : 'waiting';
+  status = 'loading';
   updateStatus();
-  if (status !== 'loading') return;
-  const {mesh: meshFile, report: jsonFile} = pair;
+  if (!report) showOverlays(text[lang].loading);
+
   let mesh;
   let nextReport;
   try {
-    if (meshFile.size > 64_000_000 || jsonFile.size > 5_000_000) throw new Error('File too large');
-    const [obj, json] = await Promise.all([meshFile.text(), jsonFile.text()]);
+    const [obj, json] = await readPair();
     if (id !== request) return;
     mesh = parseMesh(obj);
     nextReport = parseReport(json);
-    if (mesh.caseId !== nextReport.caseId) throw new Error('Mismatched cases');
+    if (mesh.caseId !== nextReport.caseId || (builtIn && mesh.caseId !== 4)) {
+      throw new Error('Mismatched cases');
+    }
   } catch {
     if (id !== request) return;
-    status = 'invalid';
+    status = builtIn ? 'builtinFailed' : 'invalid';
     updateStatus();
+    if (!report) showOverlays(text[lang][status]);
     return;
   }
   try {
@@ -507,17 +490,44 @@ async function loadFiles() {
     if (id !== request) return;
     status = 'graphics';
     updateStatus();
+    if (!report) showOverlays(text[lang][status]);
     return;
   }
+  builtInLoaded = builtIn;
   report = nextReport;
+  drag = undefined;
+  Object.assign(orbit, {yaw: 0, pitch: 0});
   diameter.replaceChildren(...report.checks.map((check, i) => option(`${check.diameter} mm`, i)));
+  if (builtIn) diameter.value = String(Math.max(0, report.checks.findIndex(check => check.diameter === 6)));
   diameter.disabled = false;
   status = 'ready';
   updateStatus();
   resetDiameter();
 }
 
-caseInput.addEventListener('change', loadFiles);
+async function readAsset(extension) {
+  const response = await fetch(`/assets/airway/aeropath-04.${extension}`);
+  if (!response.ok) throw new Error('Bundled airway asset unavailable');
+  return response.text();
+}
+
+function loadBuiltIn() {
+  caseInput.value = '';
+  loadCase(() => Promise.all([readAsset('obj'), readAsset('json')]), true);
+}
+
+caseInput.addEventListener('change', () => {
+  if (!caseInput.files.length) return;
+  const pair = caseFilePair(caseInput.files);
+  caseInput.value = '';
+  loadCase(() => {
+    if (!pair || pair.mesh.size > 64_000_000 || pair.report.size > 5_000_000) {
+      throw new Error('Invalid file pair');
+    }
+    return Promise.all([pair.mesh.text(), pair.report.text()]);
+  }, false);
+});
+builtinButton.addEventListener('click', loadBuiltIn);
 diameter.addEventListener('change', resetDiameter);
 routeSelect.addEventListener('change', () => selectRoute(Number(routeSelect.value)));
 goalSelect.addEventListener('change', () => {
@@ -530,8 +540,8 @@ slider.addEventListener('input', () => current && moveTo(current.length * Number
 $('review-back').addEventListener('click', () => moveTo(offset - 5));
 $('review-forward').addEventListener('click', () => moveTo(offset + 5));
 $('review-reset').addEventListener('click', returnToStart);
-$('review-look-reset').addEventListener('click', centerLook);
-viewButtons.forEach((button, index) => button.addEventListener('click', () => setView(Boolean(index))));
+$('review-look-reset').addEventListener('click', () => centerLook(false));
+$('review-overview-reset').addEventListener('click', () => centerLook(true));
 aimButton.addEventListener('click', () => {
   if (choosing && highlighted !== null) selectRoute(highlighted);
 });
@@ -545,29 +555,34 @@ canvas.addEventListener('wheel', (event) => {
   event.preventDefault();
   moveTo(offset + Math.sign(event.deltaY) * 3);
 }, {passive: false});
-canvas.addEventListener('pointerdown', (event) => {
-  if (!current || !event.isPrimary || event.button !== 0) return;
-  canvas.focus({preventScroll: true});
-  canvas.setPointerCapture(event.pointerId);
-  drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
-});
-canvas.addEventListener('pointermove', (event) => {
-  if (drag?.id !== event.pointerId) return;
-  adjustLook((event.clientX - drag.x) * 0.45, (drag.y - event.clientY) * 0.45);
-  drag.x = event.clientX;
-  drag.y = event.clientY;
-});
-canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
+for (const view of [canvas, overviewCanvas]) {
+  view.addEventListener('pointerdown', (event) => {
+    if (!current || !event.isPrimary || event.button !== 0) return;
+    view.focus({preventScroll: true});
+    view.setPointerCapture(event.pointerId);
+    drag = {view, id: event.pointerId, x: event.clientX, y: event.clientY};
+  });
+  view.addEventListener('pointermove', (event) => {
+    if (drag?.view !== view || drag.id !== event.pointerId) return;
+    adjustLook((event.clientX - drag.x) * 0.45, (drag.y - event.clientY) * 0.45, view === overviewCanvas);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  });
+  view.addEventListener('lostpointercapture', (event) => {
+    if (drag?.view === view && drag.id === event.pointerId) drag = undefined;
+  });
+}
 document.addEventListener('keydown', (event) => {
   if ($('help-dialog').open || !current || event.target.matches('input, select, textarea, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey) return;
   const arrows = {ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 8], ArrowDown: [0, -8]};
   if (arrows[event.key]) {
     event.preventDefault();
-    adjustLook(...arrows[event.key]);
+    adjustLook(...arrows[event.key], event.target === overviewCanvas);
     return;
   }
-  if (event.key === 'Enter' && !overview && choosing && highlighted !== null && !event.target.closest('button, a')) {
+  if (event.key === 'Enter' && event.target !== overviewCanvas && choosing && highlighted !== null &&
+      !event.target.closest('button, a')) {
     event.preventDefault();
     selectRoute(highlighted);
   }
@@ -576,3 +591,4 @@ document.addEventListener('keydown', (event) => {
   if (check?.trunk && /^[12]$/.test(event.key)) selectRoute(Number(event.key) - 1);
 });
 localize();
+loadBuiltIn();

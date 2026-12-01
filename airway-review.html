@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'">
   <title>気道経路レビュー / Airway route review</title>
   <link rel="stylesheet" href="/src/styles.css">
   <link rel="stylesheet" href="/src/airway-review.css">
@@ -12,45 +12,59 @@
 <body>
   <header class="review-header">
     <div>
-      <a href="/" data-review-text="home">シミュレーターへ戻る</a>
-      <h1 data-review-text="title">実CT由来の気道経路レビュー</h1>
+      <a href="/" data-review-text="home">合成モデルに切り替える</a>
+      <h1 data-review-text="title">実CT気道モード</h1>
     </div>
-    <button id="review-language" type="button">English</button>
+    <div class="toolbar">
+      <button id="help-open" class="guide-trigger" type="button" aria-haspopup="dialog" aria-controls="help-dialog" data-review-text="helpTitle">使い方</button>
+      <button id="review-language" type="button">English</button>
+    </div>
   </header>
   <main class="review-layout">
     <div class="review-viewport-column">
-    <section class="review-screen">
-      <canvas id="airway-screen" tabindex="0" aria-label="気道内の3D表示"></canvas>
-      <div class="review-view-tools">
-        <div class="review-view-toolbar">
-          <div id="review-view-switch" class="review-view-switch" role="group" aria-label="表示切替">
-            <button id="review-view-inside" type="button" data-review-text="inside" aria-pressed="true" disabled>内視鏡</button>
-            <button id="review-view-overview" type="button" data-review-text="overview" aria-pressed="false" disabled>外観・現在位置</button>
+      <div class="review-views">
+        <section class="review-view" aria-labelledby="review-inside-title">
+          <div class="review-view-heading">
+            <h2 id="review-inside-title" data-review-text="inside">内視鏡</h2>
           </div>
-          <button id="help-open" class="guide-trigger" type="button" aria-haspopup="dialog" aria-controls="help-dialog" data-review-text="helpTitle">使い方</button>
-        </div>
-        <p id="review-overview-key" class="review-overview-key" data-review-text="overviewKey" hidden>黄色＝先端　水色＝移動済み　白＝候補経路</p>
+          <div class="review-screen">
+            <canvas id="airway-screen" tabindex="0" aria-labelledby="review-inside-title"></canvas>
+            <p id="review-overlay">読み込み中…</p>
+            <div id="review-aim" aria-hidden="true" hidden>
+              <span id="review-crosshair"></span>
+              <div id="review-markers"></div>
+            </div>
+            <div id="review-branch" class="review-branch" hidden>
+              <strong data-review-text="choosePlaceholder">行き先を選ぶ</strong>
+              <button id="review-aim-select" type="button" data-review-text="aimSelect" disabled>照準の経路を選ぶ</button>
+              <div id="review-branch-options" class="review-actions"></div>
+            </div>
+          </div>
+        </section>
+        <section class="review-view" aria-labelledby="review-overview-title">
+          <div class="review-view-heading">
+            <h2 id="review-overview-title" data-review-text="overview">外観・現在位置</h2>
+            <button id="review-overview-reset" type="button" data-review-text="overviewReset" disabled>向きを戻す</button>
+          </div>
+          <div class="review-screen">
+            <canvas id="airway-overview" tabindex="0" aria-labelledby="review-overview-title"></canvas>
+            <p id="review-overview-overlay">読み込み中…</p>
+            <div class="review-overview-key" data-review-text="overviewKey">黄色＝先端と視線　水色＝移動済み　白＝候補経路</div>
+          </div>
+        </section>
       </div>
-      <p id="review-overlay" data-review-text="empty">右側の2つのファイルを選ぶと、気道内の映像を表示します。</p>
-      <div id="review-aim" aria-hidden="true" hidden>
-        <span id="review-crosshair"></span>
-        <div id="review-markers"></div>
-      </div>
-      <div id="review-branch" class="review-branch" hidden>
-        <strong data-review-text="choosePlaceholder">行き先を選ぶ</strong>
-        <button id="review-aim-select" type="button" data-review-text="aimSelect" disabled>照準の経路を選ぶ</button>
-        <div id="review-branch-options" class="review-actions"></div>
-      </div>
-    </section>
       <p id="review-practice-near-view" class="review-practice-near-view" aria-hidden="true" hidden></p>
     </div>
     <aside>
       <section class="panel accent review-panel">
-        <h2 data-review-text="load">ローカルファイルを開く</h2>
-        <label for="airway-files" data-review-text="caseFiles">OBJとJSONを同時に選択</label>
-        <input id="airway-files" type="file" accept=".obj,.json,application/json" multiple>
-        <small>aeropath-04-review.obj + aeropath-04-branch-review.json</small>
+        <h2 data-review-text="caseTitle">AeroPath 症例4</h2>
         <p id="review-status" role="status" aria-live="polite"></p>
+        <button id="review-load-builtin" type="button" data-review-text="loadBuiltin" hidden>症例4を読み込む</button>
+        <details>
+          <summary data-review-text="load">ローカルファイルを開く</summary>
+          <label for="airway-files" data-review-text="caseFiles">OBJとJSONを同時に選択</label>
+          <input id="airway-files" type="file" accept=".obj,.json,application/json" multiple>
+        </details>
       </section>
       <section class="panel review-panel">
         <h2 data-review-text="controls">経路操作</h2>
@@ -80,6 +94,8 @@
       <section class="panel caveat review-panel">
         <p data-review-text="limits">症例4のマスクから作った固定経路です。解剖学的名称、シャフトの曲がりや組織の変形、臨床での通過性は未検証です。</p>
         <p><a href="https://doi.org/10.5281/zenodo.10069289" target="_blank" rel="noreferrer">AeroPath</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
+        <p>Erlend Hofstad, David Bouget, André Pedersen, Karen-Helene Støverud, Thomas Langø, Håkon Olav Leira</p>
+        <p data-review-text="adapted">症例4の気道マスクからメッシュと経路を作成。</p>
       </section>
     </aside>
   </main>
@@ -90,13 +106,8 @@
     </div>
     <ol class="guide-steps">
       <li>
-        <strong data-review-text="helpLoad">症例4のファイルを読み込む</strong>
-        <p data-review-text="helpLocation">「ファイル選択」を押し、手元のプロジェクトの assets/models/generated フォルダにある次の2ファイルを開きます。Macは⌘、WindowsはCtrlを押しながらクリックすると、両方を同時に選べます。</p>
-        <ul class="guide-files">
-          <li><code>aeropath-04-review.obj</code></li>
-          <li><code>aeropath-04-branch-review.json</code></li>
-        </ul>
-        <p class="guide-note" data-review-text="helpLocalOnly">公開アプリでは、この2ファイルを手元に用意してから開きます。</p>
+        <strong data-review-text="helpLoad">症例4を開く</strong>
+        <p data-review-text="helpLocation">画面を開くと症例4が自動で読み込まれます。手元に対応するデータがあれば「ローカルファイルを開く」からOBJとJSONを一緒に選べます。</p>
       </li>
       <li>
         <strong data-review-text="helpStart">試験直径を選んで進む</strong>
@@ -108,7 +119,7 @@
       </li>
       <li>
         <strong data-review-text="helpView">外観で先端の位置を確認する</strong>
-        <p data-review-text="helpOverview">「外観・現在位置」では黄色い点が先端を示します。映像をドラッグすると向きが変わり、「内視鏡」を押すと同じ位置の内視鏡映像に戻ります。</p>
+        <p data-review-text="helpOverview">外観の黄色い点が先端、矢印が視線を示します。内視鏡映像のドラッグで視線を変え、外観のドラッグでモデルを回転できます。</p>
       </li>
     </ol>
     <p class="guide-note" data-review-text="helpPractice">「到達課題」で目標経路を選ぶと、始点からその経路の終点を目指す練習ができます。</p>

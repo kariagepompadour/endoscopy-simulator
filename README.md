@@ -26,6 +26,8 @@ from the QR dialog; the PC must approve the matching six-digit code.
 
 - continuous procedural upper-GI/airway tree with self-directed branching;
 - Three.js wide-angle view, tip light, distance attenuation and wet material;
+- simultaneous overview showing the scope tip and viewing direction;
+- CT airway mode with built-in AeroPath case 4 and a synchronized overview;
 - centerline-constrained movement that prevents wall penetration in this prototype;
 - PC-only controls and smartphone orientation/calibration;
 - isolated QR sessions, explicit PC approval, reconnect-safe server sequence;
@@ -37,13 +39,14 @@ from the QR dialog; the PC must approve the matching six-digit code.
 - standard-library Python server and automated relay/security tests.
 
 Air/suction buttons are intentionally visual placeholders. Disease, peristalsis,
-true insufflation, J-turn mechanics, validated collision response, and
-patient-derived geometry are not implemented.
+true insufflation, J-turn mechanics and validated collision response are
+outside the current simulation.
 
 ## Data and licensing
 
-Project source is MIT licensed. Reference datasets are **not** covered by MIT,
-are excluded via `.gitignore`, and are not served by the web server. See
+Project source is MIT licensed. The bundled airway surface and route data
+are derived from AeroPath and attributed in [NOTICE.md](NOTICE.md). Raw
+reference datasets are excluded from Git and server delivery. See
 [anatomy sources](docs/ANATOMY_SOURCES.md), [design](docs/DESIGN.md), and
 [validation](docs/VALIDATION.md). No GitHub push or deployment has been made.
 
@@ -52,7 +55,7 @@ are excluded via `.gitignore`, and are not served by the web server. See
 The planned HTTPS test environment is a Render Docker Web Service linked to
 the GitHub source repository. `render.yaml` selects the Free plan, manual
 deploys, and `/healthz` for health checks. The Docker build context and image
-include only the runtime source and notices. Use the same Render HTTPS URL on
+include the runtime source, notices and the compressed airway case. Use the same Render HTTPS URL on
 both devices and follow the [device testing guide](docs/DEVICE_TESTING.md).
 
 If the service sleeps or restarts, let it wake up and create a new QR pairing.

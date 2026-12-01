@@ -1,3 +1,4 @@
+import gzip
 import json
 from pathlib import Path
 import shutil
@@ -71,6 +72,25 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.request("/reference_data/AeroPath/AeroPath.zip")[0], 404)
         with urlopen(self.base + "/", timeout=3) as res:
             self.assertIn("cdn.jsdelivr.net", res.headers["Content-Security-Policy"])
+
+    def test_builtin_airway_case_is_served_with_optional_gzip(self):
+        base = "/assets/airway/aeropath-04"
+        status, report = self.request(base + ".json")
+        self.assertEqual(status, 200)
+        self.assertEqual(report["case"], 4)
+        six_mm = next(check for check in report["diameter_checks"] if check["diameter_mm"] == 6)
+        self.assertEqual([target["status"] for target in six_mm["targets"]], ["verified_in_mask"] * 2)
+
+        request = Request(self.base + base + ".obj", headers={"Accept-Encoding": "gzip"})
+        with urlopen(request, timeout=3) as response:
+            self.assertEqual(response.headers["Content-Encoding"], "gzip")
+            self.assertEqual(response.headers["Vary"], "Accept-Encoding")
+            mesh = gzip.decompress(response.read())
+        self.assertTrue(mesh.startswith(b"# AeroPath case 4,"))
+        with urlopen(self.base + base + ".obj", timeout=3) as response:
+            self.assertIsNone(response.headers["Content-Encoding"])
+            self.assertEqual(response.read(), mesh)
+        self.assertEqual(self.request(base + ".obj.gz")[0], 404)
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI required to generate a test certificate")
     def test_local_https_serves_app_and_pairing_api(self):

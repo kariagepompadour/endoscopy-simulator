@@ -30,9 +30,14 @@ new QR code** when that button is shown.
 
 On a wide PC screen, the controls are to the left of the view. On narrow
 screens, the view comes first and the controls follow below it.
+The **Overview** panel shows the synthetic model alongside the endoscope.
+The yellow dot marks the tip, the arrow shows its viewing direction, and
+the light blue line shows the upper-GI route. Drag the overview to rotate
+it independently of the endoscope. The **Overview** button toggles the panel.
 Use **Anatomy labels** at the top of the controls or beneath the phone view to
-toggle the current location and the names of visible openings at nearby forks.
-The dots mark openings and follow camera roll. Green checklist entries were encountered
+toggle the current location and labels in the view. In the digestive route,
+the dot marks a nearby visible opening such as the cardia or pylorus, or the
+local wall when the next opening is out of view. Green checklist entries were encountered
 by the prototype's position rule; they are not evidence of adequate clinical
 inspection. The 22-site labels follow GastroHUN codes, while view direction,
 adequacy and retroflex mechanics are not yet validated.
@@ -40,4 +45,11 @@ adequacy and retroflex mechanics are not yet validated.
 A right phone tilt aims the tip right, so existing landmarks move left in the
 image. Axial rotation is a separate input. Reset the neutral pose after
 changing your grip.
+
+### CT airway mode
+
+Select **CT airway mode** to load AeroPath case 4 at a 6 mm test diameter.
+The endoscope and overview update together. The overview shows the tip
+and viewing direction, traveled path, and candidate paths. Optional local
+OBJ and JSON loading remains available under **Open local files**.
 

@@ -127,10 +127,10 @@ python scripts/trace_airway.py --aeropath reference_data/AeroPath/AeroPath.zip \
 ### Browser review
 
 Run `python3 web_server.py` and open `http://127.0.0.1:8000/airway-review.html`.
-Select `aeropath-04-review.obj` and `aeropath-04-branch-review.json` together
-from `assets/models/generated/`. The view reads the files in the browser. WebGL
-and access to the Three.js CDN are required for rendering. Select a diameter
-then use the buttons or slider. Forward travel stops at the end of the
+The bundled case 4 loads at a test diameter of 6 mm. The optional local file
+picker accepts `aeropath-04-review.obj` and `aeropath-04-branch-review.json`
+together from `assets/models/generated/`. WebGL and access to the Three.js
+CDN are required for rendering. Use the buttons or slider. Forward travel stops at the end of the
 shared trunk until a branch is selected. Withdraw past that point to choose
 again. Diameters without a verified route disable movement. The earlier
 `aeropath-04-tip-clearance.json` still opens in fixed-route mode.
@@ -155,17 +155,16 @@ With the actual case files, browser testing confirmed highlighting route 2
 with the right arrow, confirming with Enter and advancing, and highlighting
 route 1 by dragging. Aiming keeps the camera on the current path position.
 
-**Overview** shows the tip in yellow, the path up to that point in cyan,
-and candidate paths in white over the translucent airway mesh. Drag or
-use the arrow keys to orbit the view. Switch back to **Endoscope** at any
-point to keep navigating from the same position. In Overview, use the
-branch buttons or number keys at a fork. Browser testing with the actual
-case confirmed branch choice and advancement in Overview, position
-preservation when returning to Endoscope, withdrawal, and overview rotation.
+**Overview** displays alongside the endoscope. Yellow marks the tip and
+its viewing direction, cyan shows the traveled path, and white shows
+candidate paths. Drag the overview or press arrow keys while it has focus
+to rotate the external model independently. Use the branch buttons or
+number keys to select a route at a fork.
 
 ### Navigation practice
 
-Load the branch-capable JSON and select a target in **Navigation practice**.
+Select a target in **Navigation practice** with the bundled case or a
+branch-capable local report.
 The task starts at the beginning. An entry is recorded when the tip moves
 past the branch point. Withdraw past that point to choose again after a
 non-target entry. Reaching the target endpoint completes the task.

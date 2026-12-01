@@ -2,14 +2,18 @@ export const strings={
   en:{title:'Endoscopy Simulator',pair:'Connect phone',reset:'Reset',pcOnly:'PC controls',depth:'INSERTION',controls:'Scope controls',prototype:'PHASE 0 PROTOTYPE',controlHelp:'Drag vertically in the view to insert or withdraw. At a fork, aim toward the desired opening.',advance:'Advance',withdraw:'Withdraw',air:'Air (visual cue)',suction:'Suction (visual cue)',steerX:'Left / right',steerY:'Up / down',axisRoll:'Axis rotation',calibrate:'Reset neutral pose',simplification:'Phone tilt is an educational simplification and does not reproduce real endoscope angle-knob mechanics.',learning:'Learning',explore:'Free exploration',training:'Training',gastric22:'GastroHUN 22-site checklist',bronchialLog:'Observed airway landmarks',limitations:'Important limitations',disclaimer:'Education only — not for diagnosis or clinical use. Anatomy and controls have not been specialist-validated.',synthetic:'The current lumen is procedural synthetic geometry, not a patient-specific reconstruction. CT and endoscopy sources are not matched patients.',pairTitle:'Pair a smartphone',pairHelp:'Open the link by QR. Compare the six-digit code, then approve on this PC. HTTPS is required for phone motion sensors.',pairPreparing:'Preparing a secure session…',approve:'Approve',reject:'Reject',phoneTitle:'Scope controller',sensorStart:'Enable motion control',phoneHelp:'Hold the phone comfortably, enable the sensor, then reset the neutral pose. The same simulated scope view is mirrored here.',trainingAirway:'Wrong-lumen entry: airway entered during an upper-GI training task.',trainingGI:'Wrong-lumen entry: esophagus entered during a bronchoscopy task.',branch:'Fork ahead — steer toward a lumen',connected:'Phone connected',disconnected:'Phone disconnected',sensorDenied:'Motion sensor permission was not granted.',waitingApproval:'Waiting for PC approval',calibrated:'Neutral pose reset'},
   ja:{title:'内視鏡シミュレーター',pair:'スマホ接続',reset:'リセット',pcOnly:'PC単独操作',depth:'挿入長',controls:'内視鏡操作',prototype:'PHASE 0 試作',controlHelp:'映像を上下にドラッグして挿入・抜去できます。分岐では目的の開口部に先端を向けます。',advance:'挿入',withdraw:'抜去',air:'送気（表示のみ）',suction:'吸引（表示のみ）',steerX:'左右湾曲',steerY:'上下湾曲',axisRoll:'軸回転',calibrate:'基準姿勢をリセット',simplification:'スマートフォン傾斜は教育用の簡略操作であり、実機のアングルノブ操作を再現するものではありません。',learning:'学習',explore:'自由探索',training:'手技訓練',gastric22:'GastroHUN 胃内22部位',bronchialLog:'観察済み気道ランドマーク',limitations:'重要な制約',disclaimer:'教育専用で、診断・臨床用途には使用できません。解剖と操作は専門医検証前です。',synthetic:'現在の内腔は手続き的な合成形状で、患者別再構成ではありません。CTと内視鏡画像は同一患者由来ではありません。',pairTitle:'スマートフォンを接続',pairHelp:'QRのリンクを開き、6桁番号を照合してPCで承認してください。姿勢センサーにはHTTPSが必要です。',pairPreparing:'安全なセッションを準備中…',approve:'承認',reject:'拒否',phoneTitle:'内視鏡コントローラー',sensorStart:'姿勢センサーを開始',phoneHelp:'持ちやすい姿勢でセンサーを許可し、基準姿勢をリセットしてください。同じ内視鏡映像をこの画面にも表示します。',trainingAirway:'誤挿入警告：上部消化管課題中に気道へ進入しました。',trainingGI:'誤挿入警告：気管支鏡課題中に食道へ進入しました。',branch:'分岐です。目的の内腔へ先端を向けてください',connected:'スマホ接続中',disconnected:'スマホ未接続',sensorDenied:'姿勢センサーが許可されませんでした。',waitingApproval:'PCでの承認待ち',calibrated:'基準姿勢をリセットしました'}
 };
-strings.en.airwayReview = 'CT airway review';
-strings.ja.airwayReview = '実CT気道レビュー';
+strings.en.airwayReview = 'CT airway mode';
+strings.ja.airwayReview = '実CT気道モード';
 Object.assign(strings.en, {
   depth: 'INSERTION (MODEL UNITS)',
   branchSelected: 'Current steering leads to',
   anatomyLabels: 'Anatomy labels',
   laryngealOpening: 'Laryngeal inlet (airway)',
   esophagealOpening: 'Esophageal inlet',
+  esophagealWall: 'Esophageal wall',
+  gastricWall: 'Stomach wall (synthetic)',
+  duodenalEntrance: 'Duodenal entrance',
+  duodenalWall: 'Duodenal wall',
   pairReady: 'Scan the QR code and compare the approval code.',
   pairRetry: 'Could not connect. Close and reopen the pairing dialog to try again.',
   qrUnavailable: 'Open the pairing link below.',
@@ -36,6 +40,14 @@ Object.assign(strings.en, {
   helpPhoneMotion: 'Tilt side to side or forward and back to bend the tip. Twist the phone to rotate the scope. Use the PC to advance or withdraw.',
   helpKeyboard: 'Keyboard shortcuts',
   helpBranch: 'At a fork, turn on Anatomy labels to identify visible openings and see which route your current steering selects.',
+  scopeOverview: 'Overview',
+  scopeOverviewTitle: 'Synthetic model overview',
+  resetOverview: 'Reset angle',
+  overviewTip: 'Scope tip',
+  overviewGaze: 'Viewing direction',
+  overviewRoute: 'Upper GI route',
+  overviewUnavailable: 'The overview could not be drawn.',
+  overviewHelp: 'Use Overview to see the tip position and the direction it is looking. Drag the overview to rotate the model.',
 });
 Object.assign(strings.ja, {
   depth: '挿入量（モデル単位）',
@@ -43,6 +55,10 @@ Object.assign(strings.ja, {
   anatomyLabels: '解剖学的名称',
   laryngealOpening: '喉頭入口（気道）',
   esophagealOpening: '食道入口',
+  esophagealWall: '食道壁',
+  gastricWall: '胃壁（合成）',
+  duodenalEntrance: '十二指腸入口',
+  duodenalWall: '十二指腸壁',
   pairReady: 'QRコードを読み取り、承認番号を照合してください。',
   pairRetry: '接続できませんでした。接続画面を閉じて、もう一度開いてください。',
   qrUnavailable: '下の接続リンクを開いてください。',
@@ -69,6 +85,14 @@ Object.assign(strings.ja, {
   helpPhoneMotion: '左右・前後に傾けて先端を曲げ、ひねって軸回転します。挿入・抜去はPC側で操作します。',
   helpKeyboard: 'キー割り当て',
   helpBranch: '分岐では「解剖学的名称」をオンにすると、見えている入口の名前と現在の操作で進む先を確認できます。',
+  scopeOverview: '外観・現在位置',
+  scopeOverviewTitle: '合成モデルの外観',
+  resetOverview: '向きを戻す',
+  overviewTip: '先端',
+  overviewGaze: '視線の方向',
+  overviewRoute: '上部消化管経路',
+  overviewUnavailable: '外観を描画できませんでした。',
+  overviewHelp: '「外観・現在位置」では点が先端、矢印が視線を示します。外観をドラッグするとモデルを回転できます。',
 });
 export let lang=localStorage.getItem('endoscopy-lang')||((navigator.language||'').startsWith('ja')?'ja':'en');
 export function t(key){return strings[lang][key]||key}

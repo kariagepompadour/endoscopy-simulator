@@ -13,23 +13,39 @@
     <header class="scope-header">
       <div><span class="series">MEDICAL SIM SERIES · 03</span><h1 data-i18n="title"></h1></div>
       <div class="toolbar">
-        <a href="/airway-review.html" id="airway-review-link" data-i18n="airwayReview">気道経路レビュー / Airway review</a>
+        <a href="/airway-review.html" id="airway-review-link" data-i18n="airwayReview">実CT気道モード / CT airway mode</a>
+        <button id="toggleScopeOverview" type="button" aria-controls="scopeOverviewPanel" aria-pressed="true" data-i18n="scopeOverview"></button>
         <button id="help-open" class="guide-trigger" type="button" aria-haspopup="dialog" aria-controls="help-dialog" data-i18n="helpTitle">操作説明</button>
         <button id="language">日本語</button><button id="pair" data-i18n="pair"></button>
         <button id="reset" data-i18n="reset"></button>
       </div>
     </header>
     <main>
-      <section class="viewport-shell">
-        <canvas id="scope"></canvas>
-        <div class="scope-vignette"></div>
-        <div id="scopeLabels" class="scope-labels" hidden></div>
-        <div class="hud top-left"><span id="modeLabel"></span><b id="location">—</b></div>
-        <div class="hud top-right"><span id="connection" data-i18n="pcOnly"></span><span id="fps">— fps</span></div>
-        <div id="warning" class="warning" hidden></div>
-        <div id="branch" class="branch" hidden></div>
-        <div class="hud bottom"><span data-i18n="depth"></span> <b id="depthValue">0.0</b><span>U/D <b id="bendY">0°</b></span><span>L/R <b id="bendX">0°</b></span><span>ROT <b id="roll">0°</b></span></div>
-      </section>
+      <div id="scopeViews" class="scope-views" data-overview>
+        <section class="viewport-shell">
+          <canvas id="scope"></canvas>
+          <div class="scope-vignette"></div>
+          <div id="scopeLabels" class="scope-labels" hidden></div>
+          <div class="hud top-left"><span id="modeLabel"></span><b id="location">—</b></div>
+          <div class="hud top-right"><span id="connection" data-i18n="pcOnly"></span><span id="fps">— fps</span></div>
+          <div id="warning" class="warning" hidden></div>
+          <div id="branch" class="branch" hidden></div>
+          <div class="hud bottom"><span data-i18n="depth"></span> <b id="depthValue">0.0</b><span>U/D <b id="bendY">0°</b></span><span>L/R <b id="bendX">0°</b></span><span>ROT <b id="roll">0°</b></span></div>
+        </section>
+        <section id="scopeOverviewPanel" class="scope-overview" aria-labelledby="scopeOverviewTitle">
+          <div class="scope-overview-heading">
+            <h2 id="scopeOverviewTitle" data-i18n="scopeOverviewTitle"></h2>
+            <button id="resetScopeOverview" type="button" data-i18n="resetOverview"></button>
+          </div>
+          <canvas id="scopeOverview" tabindex="0" aria-labelledby="scopeOverviewTitle"></canvas>
+          <p id="scopeOverviewStatus" data-i18n="overviewUnavailable" hidden></p>
+          <div class="scope-overview-key">
+            <span><b aria-hidden="true">●</b> <span data-i18n="overviewTip"></span></span>
+            <span><b aria-hidden="true">➝</b> <span data-i18n="overviewGaze"></span></span>
+            <span><b aria-hidden="true">―</b> <span data-i18n="overviewRoute"></span></span>
+          </div>
+        </section>
+      </div>
       <aside>
         <section class="panel accent">
           <div class="panel-title"><h2 data-i18n="controls"></h2><span class="pill" data-i18n="prototype"></span></div>
@@ -105,6 +121,7 @@
       </dl>
     </section>
     <p class="guide-note" data-i18n="helpBranch">分岐では「解剖学的名称」をオンにすると、見えている入口の名前と現在の操作で進む先を確認できます。</p>
+    <p class="guide-note" data-i18n="overviewHelp"></p>
   </dialog>
   <dialog id="pairDialog">
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>

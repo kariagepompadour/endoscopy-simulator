@@ -21,11 +21,16 @@
     <div class="review-viewport-column">
     <section class="review-screen">
       <canvas id="airway-screen" tabindex="0" aria-label="気道内の3D表示"></canvas>
-      <div id="review-view-switch" class="review-view-switch" role="group" aria-label="表示切替">
-        <button id="review-view-inside" type="button" data-review-text="inside" aria-pressed="true" disabled>内視鏡</button>
-        <button id="review-view-overview" type="button" data-review-text="overview" aria-pressed="false" disabled>外観・現在位置</button>
+      <div class="review-view-tools">
+        <div class="review-view-toolbar">
+          <div id="review-view-switch" class="review-view-switch" role="group" aria-label="表示切替">
+            <button id="review-view-inside" type="button" data-review-text="inside" aria-pressed="true" disabled>内視鏡</button>
+            <button id="review-view-overview" type="button" data-review-text="overview" aria-pressed="false" disabled>外観・現在位置</button>
+          </div>
+          <button id="help-open" class="guide-trigger" type="button" aria-haspopup="dialog" aria-controls="help-dialog" data-review-text="helpTitle">使い方</button>
+        </div>
+        <p id="review-overview-key" class="review-overview-key" data-review-text="overviewKey" hidden>黄色＝先端　水色＝移動済み　白＝候補経路</p>
       </div>
-      <p id="review-overview-key" class="review-overview-key" data-review-text="overviewKey" hidden>黄色＝先端　水色＝移動済み　白＝候補経路</p>
       <p id="review-overlay" data-review-text="empty">右側の2つのファイルを選ぶと、気道内の映像を表示します。</p>
       <div id="review-aim" aria-hidden="true" hidden>
         <span id="review-crosshair"></span>
@@ -78,6 +83,37 @@
       </section>
     </aside>
   </main>
+  <dialog id="help-dialog" class="guide-dialog" aria-labelledby="help-title">
+    <div class="guide-heading">
+      <h2 id="help-title" data-review-text="helpTitle">使い方</h2>
+      <button id="help-close" type="button" data-review-text="helpClose" autofocus>閉じる</button>
+    </div>
+    <ol class="guide-steps">
+      <li>
+        <strong data-review-text="helpLoad">症例4のファイルを読み込む</strong>
+        <p data-review-text="helpLocation">「ファイル選択」を押し、手元のプロジェクトの assets/models/generated フォルダにある次の2ファイルを開きます。Macは⌘、WindowsはCtrlを押しながらクリックすると、両方を同時に選べます。</p>
+        <ul class="guide-files">
+          <li><code>aeropath-04-review.obj</code></li>
+          <li><code>aeropath-04-branch-review.json</code></li>
+        </ul>
+        <p class="guide-note" data-review-text="helpLocalOnly">公開アプリでは、この2ファイルを手元に用意してから開きます。</p>
+      </li>
+      <li>
+        <strong data-review-text="helpStart">試験直径を選んで進む</strong>
+        <p data-review-text="helpDiameter">症例4では、まず6 mmを選んで「進む」を押します。W/S、ホイール、スライダーでも移動できます。7・8 mmでは確認済みの経路がないため、移動できません。</p>
+      </li>
+      <li>
+        <strong data-review-text="helpFork">分岐で候補経路を選ぶ</strong>
+        <p data-review-text="helpRoute">分岐で止まったら「候補経路 1」か「候補経路 2」を選び、もう一度「進む」を押します。分岐の手前まで戻ると、もう一方を試せます。</p>
+      </li>
+      <li>
+        <strong data-review-text="helpView">外観で先端の位置を確認する</strong>
+        <p data-review-text="helpOverview">「外観・現在位置」では黄色い点が先端を示します。映像をドラッグすると向きが変わり、「内視鏡」を押すと同じ位置の内視鏡映像に戻ります。</p>
+      </li>
+    </ol>
+    <p class="guide-note" data-review-text="helpPractice">「到達課題」で目標経路を選ぶと、始点からその経路の終点を目指す練習ができます。</p>
+  </dialog>
+  <script type="module" src="/src/help-dialog.mjs"></script>
   <script type="module" src="/src/airway-review.js"></script>
 </body>
 </html>

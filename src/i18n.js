@@ -26,6 +26,16 @@ Object.assign(strings.en, {
   wrongEntries: 'Wrong-lumen entries',
   exploreAirway: 'You entered the airway. For upper-GI exploration, withdraw to the pharynx and enter the esophagus.',
   gastric22: 'GastroHUN 22 codes · position demo',
+  helpTitle: 'Controls guide',
+  helpClose: 'Close',
+  helpMouse: 'Mouse',
+  helpMouseDrag: 'Drag up inside the scope view to advance and down to withdraw. You can also scroll the mouse wheel over the view to move.',
+  helpSliders: 'Use the sliders in the control panel to bend or rotate the scope.',
+  helpPhone: 'Smartphone',
+  helpPhonePair: 'Select Connect phone on the PC and scan the QR code. Match the six-digit code and approve on the PC. On the phone, enable motion control and reset the neutral pose.',
+  helpPhoneMotion: 'Tilt side to side or forward and back to bend the tip. Twist the phone to rotate the scope. Use the PC to advance or withdraw.',
+  helpKeyboard: 'Keyboard shortcuts',
+  helpBranch: 'At a fork, turn on Anatomy labels to identify visible openings and see which route your current steering selects.',
 });
 Object.assign(strings.ja, {
   depth: '挿入量（モデル単位）',
@@ -49,6 +59,16 @@ Object.assign(strings.ja, {
   wrongEntries: '誤挿入回数',
   exploreAirway: '気道に進入しました。上部消化管を探索する場合は、咽頭まで戻って食道へ進んでください。',
   gastric22: 'GastroHUN 22コード（位置判定の試作）',
+  helpTitle: '操作説明',
+  helpClose: '閉じる',
+  helpMouse: 'マウス',
+  helpMouseDrag: '映像の上で上へドラッグすると挿入、下へドラッグすると抜去します。映像の上でホイールを回しても移動できます。',
+  helpSliders: '先端の向きと軸回転は操作パネルのスライダーで調整します。',
+  helpPhone: 'スマートフォン',
+  helpPhonePair: 'PCの「スマホ接続」からQRコードを読み取り、6桁の番号を照合してPCで承認します。スマホで「姿勢センサーを開始」し、「基準姿勢をリセット」を押します。',
+  helpPhoneMotion: '左右・前後に傾けて先端を曲げ、ひねって軸回転します。挿入・抜去はPC側で操作します。',
+  helpKeyboard: 'キー割り当て',
+  helpBranch: '分岐では「解剖学的名称」をオンにすると、見えている入口の名前と現在の操作で進む先を確認できます。',
 });
 export let lang=localStorage.getItem('endoscopy-lang')||((navigator.language||'').startsWith('ja')?'ja':'en');
 export function t(key){return strings[lang][key]||key}

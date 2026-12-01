@@ -231,7 +231,7 @@ function bindControls(){
     const scale=e.deltaMode===1 ? 16 : e.deltaMode===2 ? canvas.clientHeight : 1;
     move(-e.deltaY*scale*scrollScale);
   },{passive:false});
-  addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;const k=e.key.toLowerCase();if(k==='w')move(keyStep);if(k==='s')move(-keyStep);if(e.key==='ArrowLeft')state.bendX=Math.max(-60,state.bendX-3);if(e.key==='ArrowRight')state.bendX=Math.min(60,state.bendX+3);if(e.key==='ArrowUp')state.bendY=Math.min(60,state.bendY+3);if(e.key==='ArrowDown')state.bendY=Math.max(-60,state.bendY-3);if(k==='q')state.roll-=4;if(k==='e')state.roll+=4;updateUI()});
+  addEventListener('keydown',e=>{if($('help-dialog').open||e.target.matches('input,select'))return;const k=e.key.toLowerCase();if(k==='w')move(keyStep);if(k==='s')move(-keyStep);if(e.key==='ArrowLeft')state.bendX=Math.max(-60,state.bendX-3);if(e.key==='ArrowRight')state.bendX=Math.min(60,state.bendX+3);if(e.key==='ArrowUp')state.bendY=Math.min(60,state.bendY+3);if(e.key==='ArrowDown')state.bendY=Math.max(-60,state.bendY-3);if(k==='q')state.roll-=4;if(k==='e')state.roll+=4;updateUI()});
 }
 
 async function api(path,{token,...options}={}){

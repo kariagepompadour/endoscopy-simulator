@@ -14,6 +14,17 @@ const text = {
     overviewKey: '黄色＝先端　水色＝移動済み　白＝候補経路',
     overviewKeys: 'ドラッグや矢印キーで外観を回転。内視鏡表示に戻っても挿入位置は同じです。',
     overviewReset: '外観の向きを戻す',
+    helpTitle: '使い方', helpClose: '閉じる',
+    helpLoad: '症例4のファイルを読み込む',
+    helpLocation: '「ファイル選択」を押し、手元のプロジェクトの assets/models/generated フォルダにある次の2ファイルを開きます。Macは⌘、WindowsはCtrlを押しながらクリックすると、両方を同時に選べます。',
+    helpLocalOnly: '公開アプリでは、この2ファイルを手元に用意してから開きます。',
+    helpStart: '試験直径を選んで進む',
+    helpDiameter: '症例4では、まず6 mmを選んで「進む」を押します。W/S、ホイール、スライダーでも移動できます。7・8 mmでは確認済みの経路がないため、移動できません。',
+    helpFork: '分岐で候補経路を選ぶ',
+    helpRoute: '分岐で止まったら「候補経路 1」か「候補経路 2」を選び、もう一度「進む」を押します。分岐の手前まで戻ると、もう一方を試せます。',
+    helpView: '外観で先端の位置を確認する',
+    helpOverview: '「外観・現在位置」では黄色い点が先端を示します。映像をドラッグすると向きが変わり、「内視鏡」を押すと同じ位置の内視鏡映像に戻ります。',
+    helpPractice: '「到達課題」で目標経路を選ぶと、始点からその経路の終点を目指す練習ができます。',
     practice: '到達課題', goal: '目標経路', explore: '自由探索',
     practiceUnavailable: 'このデータと試験直径では到達課題を選べません。',
     practiceGuide: '目標経路を選ぶと始点から開始します。',
@@ -46,6 +57,17 @@ const text = {
     overviewKey: 'Yellow: tip · Cyan: traversed · White: candidate paths',
     overviewKeys: 'Drag or use arrow keys to rotate. Switching views preserves the current position.',
     overviewReset: 'Reset overview angle',
+    helpTitle: 'How to use', helpClose: 'Close',
+    helpLoad: 'Load the two case 4 files',
+    helpLocation: 'Open the file picker and select the two files below from the assets/models/generated folder in your local project. Hold Command on Mac or Ctrl on Windows to select both at once.',
+    helpLocalOnly: 'Have both files on your device before opening them in the hosted app.',
+    helpStart: 'Set the test diameter and advance',
+    helpDiameter: 'For case 4, start with 6 mm and select Forward. W/S, the mouse wheel, and the slider also move the scope. No path was verified at 7 or 8 mm, so movement is disabled at those sizes.',
+    helpFork: 'Choose a route at the fork',
+    helpRoute: 'When you stop at the fork, choose Candidate route 1 or Candidate route 2 and select Forward again. Back up past the fork to try the other route.',
+    helpView: 'Find the scope tip in Overview',
+    helpOverview: 'In Overview, the yellow dot marks the tip. Drag the view to rotate it. Select Endoscope to return to the view from the same position.',
+    helpPractice: 'Choose a target route in Navigation practice to start at the beginning and aim for that route’s endpoint.',
     practice: 'Navigation practice', goal: 'Target route', explore: 'Free exploration',
     practiceUnavailable: 'No navigation task is available for this file and test diameter.',
     practiceGuide: 'Select a target route to start at the beginning.',
@@ -537,7 +559,7 @@ canvas.addEventListener('pointermove', (event) => {
 });
 canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
 document.addEventListener('keydown', (event) => {
-  if (!current || event.target.matches('input, select, textarea, [contenteditable]') ||
+  if ($('help-dialog').open || !current || event.target.matches('input, select, textarea, [contenteditable]') ||
       event.metaKey || event.ctrlKey || event.altKey) return;
   const arrows = {ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 8], ArrowDown: [0, -8]};
   if (arrows[event.key]) {

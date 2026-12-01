@@ -10,10 +10,11 @@
 </head>
 <body>
   <div id="app">
-    <header>
+    <header class="scope-header">
       <div><span class="series">MEDICAL SIM SERIES · 03</span><h1 data-i18n="title"></h1></div>
       <div class="toolbar">
         <a href="/airway-review.html" id="airway-review-link" data-i18n="airwayReview">気道経路レビュー / Airway review</a>
+        <button id="help-open" class="guide-trigger" type="button" aria-haspopup="dialog" aria-controls="help-dialog" data-i18n="helpTitle">操作説明</button>
         <button id="language">日本語</button><button id="pair" data-i18n="pair"></button>
         <button id="reset" data-i18n="reset"></button>
       </div>
@@ -59,6 +60,52 @@
       </aside>
     </main>
   </div>
+  <dialog id="help-dialog" class="guide-dialog scope-guide" aria-labelledby="help-title">
+    <div class="guide-heading">
+      <h2 id="help-title" data-i18n="helpTitle">操作説明</h2>
+      <button id="help-close" type="button" data-i18n="helpClose" autofocus>閉じる</button>
+    </div>
+    <div class="guide-devices">
+      <figure>
+        <h3 data-i18n="helpMouse">マウス</h3>
+        <div class="guide-diagram">
+          <span class="guide-mouse-drawing" aria-hidden="true"></span>
+          <span class="guide-motion">
+            <span><b aria-hidden="true">↑</b> <span data-i18n="advance">挿入</span></span>
+            <span><b aria-hidden="true">↓</b> <span data-i18n="withdraw">抜去</span></span>
+          </span>
+        </div>
+        <figcaption>
+          <p data-i18n="helpMouseDrag">映像の上で上へドラッグすると挿入、下へドラッグすると抜去します。映像の上でホイールを回しても移動できます。</p>
+          <p data-i18n="helpSliders">先端の向きと軸回転は操作パネルのスライダーで調整します。</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <h3 data-i18n="helpPhone">スマートフォン</h3>
+        <div class="guide-diagram" aria-hidden="true">
+          <span class="guide-motion-side">←</span>
+          <span class="guide-phone-drawing"><span>↑</span><span>↓</span></span>
+          <span class="guide-motion-side">→</span>
+          <span class="guide-motion-turn">↻</span>
+        </div>
+        <figcaption>
+          <p data-i18n="helpPhonePair">PCの「スマホ接続」からQRコードを読み取り、6桁の番号を照合してPCで承認します。スマホで「姿勢センサーを開始」し、「基準姿勢をリセット」を押します。</p>
+          <p data-i18n="helpPhoneMotion">左右・前後に傾けて先端を曲げ、ひねって軸回転します。挿入・抜去はPC側で操作します。</p>
+        </figcaption>
+      </figure>
+    </div>
+    <section class="guide-keyboard" aria-labelledby="help-keys-title">
+      <h3 id="help-keys-title" data-i18n="helpKeyboard">キー割り当て</h3>
+      <dl class="guide-keys">
+        <dt data-i18n="advance">挿入</dt><dd><kbd>W</kbd></dd>
+        <dt data-i18n="withdraw">抜去</dt><dd><kbd>S</kbd></dd>
+        <dt data-i18n="steerX">左右湾曲</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+        <dt data-i18n="steerY">上下湾曲</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd>
+        <dt data-i18n="axisRoll">軸回転</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd>
+      </dl>
+    </section>
+    <p class="guide-note" data-i18n="helpBranch">分岐では「解剖学的名称」をオンにすると、見えている入口の名前と現在の操作で進む先を確認できます。</p>
+  </dialog>
   <dialog id="pairDialog">
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>
     <h2 data-i18n="pairTitle"></h2><p data-i18n="pairHelp"></p>
@@ -77,6 +124,7 @@
     <button id="sensorStart" data-i18n="sensorStart"></button><button id="phoneCalibrate" data-i18n="calibrate"></button>
     <p data-i18n="phoneHelp"></p><div id="phoneTelemetry">—</div>
   </section>
+  <script type="module" src="/src/help-dialog.mjs"></script>
   <script type="module" src="/src/app.js"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 const tetrahedra = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7],
   [0, 6, 4, 7], [0, 4, 5, 7], [0, 5, 1, 7]];
 
-export function buildLumenMesh(paths, step = 0.65) {
+export function buildLumenMesh(paths, step = 0.65, tissue) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (const {points, radius} of paths) {
     for (const point of points) {
@@ -52,7 +52,7 @@ export function buildLumenMesh(paths, step = 0.65) {
     }
   }
 
-  const field = fields.shared;
+  const joined = fields.shared;
   for (let id = 0; id < count; id++) {
     let air = fields.airway[id], gi = fields.digestive[id];
     if (air < step && gi < step) {
@@ -66,10 +66,41 @@ export function buildLumenMesh(paths, step = 0.65) {
       air = Math.max(air, airLimit);
       gi = Math.max(gi, giLimit);
     }
-    field[id] = Math.min(field[id], air, gi);
+    joined[id] = Math.min(joined[id], air, gi);
   }
 
-  const vertices = [], indices = [], edges = new Map();
+  if (tissue) {
+    for (let z = 1; z < nz - 1; z++) {
+      const pz = min[2] + z*step;
+      if (Math.abs(pz - tissue.z) > 9) continue;
+      for (let y = 1; y < ny - 1; y++) {
+        const py = min[1] + y*step;
+        for (let x = 1; x < nx - 1; x++) {
+          const id = gridIndex(x,y,z);
+          if (joined[id] > step) continue;
+          const {folds,hood} = tissue.sample(min[0]+x*step,py,pz);
+          joined[id] = Math.max(joined[id], -Math.min(folds,hood));
+        }
+      }
+    }
+  }
+
+  // Smooth the level set near the wall before extracting it. A single
+  // local pass rounds hard capsule junctions without bridging the partition.
+  const field = joined.slice();
+  for (let z = 1; z < nz - 1; z++) {
+    for (let y = 1; y < ny - 1; y++) {
+      for (let x = 1; x < nx - 1; x++) {
+        const id = gridIndex(x,y,z);
+        if (Math.abs(joined[id]) >= 2*step) continue;
+        const neighbors = joined[id-1]+joined[id+1]+joined[id-nx]+joined[id+nx]+joined[id-plane]+joined[id+plane];
+        const smoothed = .57*joined[id] + .43*neighbors/6;
+        field[id] = (smoothed < 0) === (joined[id] < 0) ? smoothed : joined[id]*.5;
+      }
+    }
+  }
+
+  const vertices = [], normals = [], foldTints = [], indices = [], edges = new Map();
   const corners = [0, 1, nx, nx + 1, plane, plane + 1, plane + nx, plane + nx + 1];
   const position = id => [min[0] + id % nx * step, min[1] + Math.floor(id / nx) % ny * step,
     min[2] + Math.floor(id / plane) * step];
@@ -81,7 +112,17 @@ export function buildLumenMesh(paths, step = 0.65) {
     const va = awayFromZero(field[a]), vb = awayFromZero(field[b]);
     const t = va / (va - vb), p = position(a), q = position(b);
     const index = vertices.length / 3;
-    vertices.push(...p.map((v, axis) => v + t * (q[axis] - v)));
+    const v = p.map((coordinate, axis) => coordinate + t*(q[axis]-coordinate));
+    vertices.push(...v);
+    const gradient = [1,nx,plane].map(offset=>(
+      (field[a+offset]-field[a-offset])*(1-t) + (field[b+offset]-field[b-offset])*t
+    ));
+    const length = Math.hypot(...gradient);
+    normals.push(...gradient.map(g=>g/(length || 1)));
+    if (tissue) {
+      const {folds} = tissue.sample(...v);
+      foldTints.push(Math.max(0,1-Math.abs(folds)/.55));
+    }
     edges.set(key, index);
     return index;
   }
@@ -122,5 +163,6 @@ export function buildLumenMesh(paths, step = 0.65) {
       }
     }
   }
-  return {vertices: new Float32Array(vertices), indices: new Uint32Array(indices)};
+  return {vertices: new Float32Array(vertices), normals: new Float32Array(normals),
+    foldTints: new Float32Array(foldTints), indices: new Uint32Array(indices)};
 }

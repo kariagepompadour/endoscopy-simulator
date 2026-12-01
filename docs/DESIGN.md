@@ -18,6 +18,17 @@ pharynx. The modeled terminals are closed. Motion follows the centerline.
 Physical wall contact, loop formation, friction, and tip deflection remain
 outside the prototype. The shape is procedural and awaits anatomical review.
 
+The synthetic larynx uses two tapered folds, an open glottic gap, and a
+rounded epiglottic contour. UAAL annotations served as a visual reference.
+The shape uses authored dimensions and a fixed opening. Local smoothing
+preserves the sampled inside/outside classification.
+[UAAL paper](https://doi.org/10.1038/s41597-025-06169-0)
+
+Opening labels project centerline anchors into the scope view and use a
+wall intersection check to omit occluded anchors. The phone controller
+uses the abdominal simulator's device rotation matrix to resolve steering
+and axial rotation in the calibrated phone frame.
+
 The PC measures insertion along the Three.js centerline in model units.
 The navigation module spends the remaining input distance on the selected
 branch, and withdrawal walks back through the same history. The display

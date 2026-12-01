@@ -22,6 +22,7 @@
       <section class="viewport-shell">
         <canvas id="scope"></canvas>
         <div class="scope-vignette"></div>
+        <div id="scopeLabels" class="scope-labels" hidden></div>
         <div class="hud top-left"><span id="modeLabel"></span><b id="location">—</b></div>
         <div class="hud top-right"><span id="connection" data-i18n="pcOnly"></span><span id="fps">— fps</span></div>
         <div id="warning" class="warning" hidden></div>
@@ -31,15 +32,16 @@
       <aside>
         <section class="panel accent">
           <div class="panel-title"><h2 data-i18n="controls"></h2><span class="pill" data-i18n="prototype"></span></div>
-          <button id="anatomyNames" class="wide anatomy-toggle" type="button" aria-pressed="true" aria-controls="location branch" data-i18n="anatomyLabels"></button>
+          <button id="anatomyNames" class="wide anatomy-toggle" type="button" aria-pressed="true" aria-controls="location branch scopeLabels" data-i18n="anatomyLabels"></button>
           <p data-i18n="controlHelp"></p>
           <div class="control-grid">
-            <button id="advance" data-i18n="advance"></button><button id="withdraw" data-i18n="withdraw"></button>
+            <button id="advance" aria-keyshortcuts="W"><span data-i18n="advance"></span> <span class="key-hint" aria-hidden="true">(<kbd>W</kbd>)</span></button>
+            <button id="withdraw" aria-keyshortcuts="S"><span data-i18n="withdraw"></span> <span class="key-hint" aria-hidden="true">(<kbd>S</kbd>)</span></button>
             <button id="air" data-i18n="air"></button><button id="suction" data-i18n="suction"></button>
           </div>
-          <label><span data-i18n="steerX"></span><input id="steerX" type="range" min="-60" max="60" value="0"></label>
-          <label><span data-i18n="steerY"></span><input id="steerY" type="range" min="-60" max="60" value="0"></label>
-          <label><span data-i18n="axisRoll"></span><input id="axisRoll" type="range" min="-180" max="180" value="0"></label>
+          <label><span><span data-i18n="steerX"></span> <span class="key-hint" aria-hidden="true">(<kbd>←</kbd>/<kbd>→</kbd>)</span></span><input id="steerX" type="range" min="-60" max="60" value="0" aria-keyshortcuts="ArrowLeft ArrowRight"></label>
+          <label><span><span data-i18n="steerY"></span> <span class="key-hint" aria-hidden="true">(<kbd>↑</kbd>/<kbd>↓</kbd>)</span></span><input id="steerY" type="range" min="-60" max="60" value="0" aria-keyshortcuts="ArrowUp ArrowDown"></label>
+          <label><span><span data-i18n="axisRoll"></span> <span class="key-hint" aria-hidden="true">(<kbd>Q</kbd>/<kbd>E</kbd>)</span></span><input id="axisRoll" type="range" min="-180" max="180" value="0" aria-keyshortcuts="Q E"></label>
           <button id="calibrate" class="wide" data-i18n="calibrate"></button>
           <small data-i18n="simplification"></small>
         </section>
@@ -66,12 +68,12 @@
   </dialog>
   <section id="phonePanel" hidden>
     <div class="phone-head"><b data-i18n="phoneTitle"></b><span id="phoneStatus"></span></div>
-    <div class="phone-video"><canvas id="phoneScope"></canvas><div class="scope-vignette"></div></div>
+    <div class="phone-video"><canvas id="phoneScope"></canvas><div class="scope-vignette"></div><div id="phoneScopeLabels" class="scope-labels" hidden></div></div>
     <div class="phone-anatomy">
       <b id="phoneLocation"></b>
       <div id="phoneBranch" hidden></div>
     </div>
-    <button id="phoneAnatomyNames" class="anatomy-toggle" type="button" aria-pressed="true" aria-controls="phoneLocation phoneBranch" data-i18n="anatomyLabels"></button>
+    <button id="phoneAnatomyNames" class="anatomy-toggle" type="button" aria-pressed="true" aria-controls="phoneLocation phoneBranch phoneScopeLabels" data-i18n="anatomyLabels"></button>
     <button id="sensorStart" data-i18n="sensorStart"></button><button id="phoneCalibrate" data-i18n="calibrate"></button>
     <p data-i18n="phoneHelp"></p><div id="phoneTelemetry">—</div>
   </section>

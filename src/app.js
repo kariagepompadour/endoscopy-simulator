@@ -4,6 +4,8 @@ import {lang,t,setLanguage} from './i18n.js';
 import {descendants,entryWarning,recordProgress,startAttempt,targets} from './learning.mjs';
 import {initialPosition,moveAlongRoute,selectBranch} from './navigation.mjs';
 import {buildLumenMesh} from './lumen-mesh.mjs';
+import {deviceRotation,relativePhonePose} from './phone-orientation.mjs';
+import {laryngealTissue} from './larynx.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
 setLanguage(lang);
@@ -16,8 +18,14 @@ let relay=null,lastFrame=performance.now(),fpsSmooth=60,advanceHeld=0,dragY=null
 class ScopeView{
   constructor(canvas){
     this.canvas=canvas;this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x150506);this.scene.fog=new THREE.FogExp2(0x26080a,.018);
+    this.openingLabels=canvas.parentElement.querySelector('.scope-labels');
+    this.raycaster=new THREE.Raycaster();
+    this.rayHits=[];
+    this.projectedAnchor=new THREE.Vector3();
+    this.anchorDirection=new THREE.Vector3();
+    this.lastLabelCheck=0;
     this.camera=new THREE.PerspectiveCamera(96,1,.12,75);this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=THREE.SRGBColorSpace;
-    const wet=new THREE.MeshPhysicalMaterial({color:0xb44149,roughness:.38,metalness:0,clearcoat:.65,clearcoatRoughness:.2,side:THREE.BackSide});
+    const wet=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.43,metalness:0,clearcoat:.40,clearcoatRoughness:.29,side:THREE.BackSide});
     this.curves={};this.lengths={};
     const paths=[];
     for(const [id,s] of Object.entries(segments)){
@@ -26,12 +34,31 @@ class ScopeView{
       const group=airway.has(id)?'airway':digestive.has(id)?'digestive':'shared';
       paths.push({points:curve.getSpacedPoints(Math.ceil(this.lengths[id])).map(point=>point.toArray()),radius:s.r,group});
     }
-    const {vertices,indices}=buildLumenMesh(paths);
+    const larynx=this.curves.larynx;
+    const foldDepth=7.3/this.lengths.larynx;
+    const origin=larynx.getPointAt(foldDepth);
+    const forward=larynx.getTangentAt(foldDepth).normalize();
+    const right=forward.clone().cross(new THREE.Vector3(0,1,0)).normalize();
+    const anterior=right.clone().cross(forward);
+    const delta=new THREE.Vector3();
+    const tissue={
+      z:origin.z,
+      sample(x,y,z){
+        delta.set(x,y,z).sub(origin);
+        return laryngealTissue(delta.dot(right),delta.dot(anterior),delta.dot(forward));
+      },
+    };
+    const {vertices,normals,foldTints,indices}=buildLumenMesh(paths,undefined,tissue);
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
+    geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3));
+    const colors=new Float32Array(vertices.length);
+    const mucosa=new THREE.Color(0xb44149), fold=new THREE.Color(0xf6c0b0), color=new THREE.Color();
+    foldTints.forEach((weight,i)=>color.copy(mucosa).lerp(fold,.70*weight).toArray(colors,i*3));
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
     geometry.setIndex(new THREE.BufferAttribute(indices,1));
-    geometry.computeVertexNormals();
-    this.scene.add(new THREE.Mesh(geometry,wet));
+    this.lumen=new THREE.Mesh(geometry,wet);
+    this.scene.add(this.lumen);
     this.light=new THREE.PointLight(0xffe2c2,95,38,1.7);this.camera.add(this.light);this.scene.add(this.camera);
     this.scene.add(new THREE.HemisphereLight(0x502b34,0x080204,.25));this.resize();
     new ResizeObserver(()=>this.resize()).observe(canvas);
@@ -40,8 +67,69 @@ class ScopeView{
   render(s){
     const curve=this.curves[s.segment],u=Math.min(1,Math.max(0,s.u)),pos=curve.getPointAt(u),tan=curve.getTangentAt(u).normalize();
     this.camera.position.copy(pos);this.camera.up.set(0,1,0);this.camera.lookAt(pos.clone().add(tan));
-    const q=this.camera.quaternion.clone(),local=new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(-s.bendY*.45),THREE.MathUtils.degToRad(-s.bendX*.45),THREE.MathUtils.degToRad(s.roll),'YXZ'));this.camera.quaternion.copy(q.multiply(local));
+    // Tight sections receive less light to retain the shape of nearby tissue.
+    this.light.intensity=95*Math.min(1,(segments[s.segment].r/4.8)**1.8);
+    const q=this.camera.quaternion.clone(),local=new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(s.bendY*.45),THREE.MathUtils.degToRad(-s.bendX*.45),THREE.MathUtils.degToRad(s.roll),'YXZ'));this.camera.quaternion.copy(q.multiply(local));
     this.renderer.render(this.scene,this.camera);
+    this.renderOpeningLabels(s);
+  }
+
+  renderOpeningLabels(s){
+    const {next}=segments[s.segment];
+    const distanceToFork=(1-s.u)*this.lengths[s.segment];
+    this.openingLabels.hidden=!s.guide||next.length<2||distanceToFork>15;
+    if(this.openingLabels.hidden){
+      this.labelPose=null;
+      return;
+    }
+    const pose=[s.segment,s.u,s.bendX,s.bendY,s.roll,lang,this.camera.aspect].join('/');
+    if(pose===this.labelPose)return;
+    const now=performance.now();
+    if(s.segment===this.labelSegment&&this.labelPose&&now-this.lastLabelCheck<50)return;
+    this.labelPose=pose;
+    this.lastLabelCheck=now;
+    if(s.segment!==this.labelSegment){
+      this.labelSegment=s.segment;
+      this.openingLabels.replaceChildren();
+      this.markers=next.map(id=>{
+        const marker=document.createElement('div');
+        marker.className='opening-label';
+        marker.dataset.segment=id;
+        marker.hidden=true;
+        const name=document.createElement('span');
+        marker.append(name);
+        this.openingLabels.append(marker);
+        const anchors=[1.8,1.25,2.5].map(scale=>
+          this.curves[id].getPointAt(Math.min(.8,scale*segments[id].r/this.lengths[id])));
+        return {id,marker,name,anchors};
+      });
+    }
+    for(const {id,marker,name,anchors} of this.markers){
+      const position=this.visibleOpening(anchors);
+      marker.hidden=!position;
+      if(!position)continue;
+      name.textContent=id==='larynx'?t('laryngealOpening'):id==='esophagus'?t('esophagealOpening'):label(id);
+      marker.style.left=`${(position.x+1)*50}%`;
+      marker.style.top=`${(1-position.y)*50}%`;
+      marker.classList.toggle('label-left',position.x>.24);
+    }
+  }
+
+  visibleOpening(anchors){
+    for(const anchor of anchors){
+      const point=this.projectedAnchor.copy(anchor).project(this.camera);
+      if(Math.abs(point.x)>.82||Math.abs(point.y)>.84||Math.abs(point.z)>1)continue;
+      const direction=this.anchorDirection.subVectors(anchor,this.camera.position);
+      const distance=direction.length();
+      this.raycaster.set(this.camera.position,direction.normalize());
+      this.raycaster.near=this.camera.near;
+      this.raycaster.far=distance-.08;
+      this.rayHits.length=0;
+      // From inside the lumen, the same wall rendered by the camera occludes the anchor.
+      this.raycaster.intersectObject(this.lumen,false,this.rayHits);
+      if(!this.rayHits.length)return point;
+    }
+    return null;
   }
 }
 
@@ -277,7 +365,7 @@ async function phoneMode(){
       status('phoneTelemetry','sensorWaiting');
       addEventListener('deviceorientation',e=>{
         if(![e.alpha,e.beta,e.gamma].every(Number.isFinite))return;
-        sample={yaw:e.alpha,pitch:e.beta,roll:e.gamma,at:performance.now()};
+        sample={rotation:deviceRotation(e.alpha,e.beta,e.gamma),at:performance.now()};
         if(!neutral)resetZero();
       });
       $('sensorStart').disabled=true;
@@ -308,8 +396,8 @@ async function phoneMode(){
   async function sendMotion(){
     if(!probeToken)return false;
     if(!sample||!neutral||performance.now()-sample.at>1000)return;
-    const wrap=a=>((a+540)%360)-180;
-    const payload={seq:seq++,zero_seq:zeroSeq,yaw:wrap(sample.yaw-neutral.yaw),pitch:wrap(sample.pitch-neutral.pitch),roll:wrap(sample.roll-neutral.roll)};
+    const pose=relativePhonePose(neutral.rotation,sample.rotation);
+    const payload={seq:seq++,zero_seq:zeroSeq,...pose};
     try{
       const ack=await api(`sensor?sid=${sid}`,{method:'POST',token:probeToken,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       if(ack.zero_seq!==zeroSeq){

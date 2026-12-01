@@ -11,6 +11,9 @@ dataset-derived meshes. `reference_data/` is deliberately excluded from Git.
   and server safeguards were adapted from the author's MIT-licensed
   `abdominal-ultrasound-simulator`, with reference also made to the author's
   MIT-licensed `cardiac-ultrasound-simulator` modular relay.
+- The device rotation matrix and neutral-frame calculation in
+  `src/phone-orientation.mjs` adapt the abdominal simulator's MIT-licensed
+  code. Copyright (c) 2026 Kariage POMPADOUR Entertainment Corporation.
 
 Dataset licensing and provenance are tracked separately in
 `docs/ANATOMY_SOURCES.md`. Do not redistribute source or derived patient data

@@ -2,6 +2,18 @@
 
 ## Executed 2026-12-02
 
+- In local Chromium, verified pre-entry labels at the laryngeal and
+  esophageal inlets, the main bronchi, right upper lobe and bronchus
+  intermedius, and RB1–RB3. At the pharyngeal fork, a 180-degree roll
+  reversed the vertical order of the inlet labels.
+- Inspected the modeled folds and open glottis, advanced into the trachea,
+  and confirmed the alternate entry into the esophagus. Automated tests
+  cover closed and consistently wound edges with the synthetic folds,
+  and separation of tilt and twist in the neutral phone frame.
+- A rightward PC input moved existing landmarks left, and an upward
+  input moved them down. The new sensor transform is pending physical
+  iPhone and Android testing. Dimensions and motion await validation.
+
 - In-app Chromium confirmed the left control panel and right scope view at
   desktop width and the view above the controls at a 390 px viewport.
   The Anatomy labels button hides and restores location and fork names.

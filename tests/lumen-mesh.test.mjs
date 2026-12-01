@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {buildLumenMesh} from '../src/lumen-mesh.mjs';
 import {segments} from '../src/anatomy.js';
 import {descendants} from '../src/learning.mjs';
+import {laryngealTissue} from '../src/larynx.mjs';
 
 function inspect(mesh) {
   const {vertices, indices} = mesh, edges = new Map();
@@ -49,5 +50,22 @@ test('the prototype centerline graph forms one closed wall through the junctions
     points: segment.points,
     radius: segment.r,
   }));
-  assert.equal(inspect(buildLumenMesh(paths)), 1);
+  const tissue = {z:-40, sample:(x,y,z)=>laryngealTissue(x,y-3.1,-z-40)};
+  assert.equal(inspect(buildLumenMesh(paths, .65, tissue)), 1);
+});
+
+test('the laryngeal folds narrow the open airway without closing the center path', () => {
+  const paths = [{group: 'airway', radius: 3.4, points: [[0,0,-12],[0,0,12]]}];
+  const mesh = buildLumenMesh(paths, .65, {z:0, sample:laryngealTissue});
+  assert.equal(inspect(mesh), 1);
+  assert.ok(mesh.normals.every(Number.isFinite));
+  assert.ok(mesh.foldTints.some(weight => weight > .6));
+  assert.ok(laryngealTissue(-2.3,0,0).folds < 0);
+  assert.ok(laryngealTissue(2.3,0,0).folds < 0);
+  assert.ok(laryngealTissue(0,2,-3.4).hood < 0);
+  assert.ok(laryngealTissue(.7,1.15,0).folds < 0);
+  assert.ok(laryngealTissue(.7,-1.15,0).folds > 0);
+  for (let i=-8;i<=8;i++){
+    assert.ok(Object.values(laryngealTissue(0,0,i)).every(value => value > 0));
+  }
 });

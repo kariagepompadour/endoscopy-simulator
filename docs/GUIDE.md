@@ -30,9 +30,14 @@ new QR code** when that button is shown.
 
 On a wide PC screen, the controls are to the left of the view. On narrow
 screens, the view comes first and the controls follow below it.
-Use **Anatomy labels** at the top of the controls or beneath the phone view to show or
-hide location and branch names on that device. Green checklist entries were encountered
+Use **Anatomy labels** at the top of the controls or beneath the phone view to
+toggle the current location and the names of visible openings at nearby forks.
+The dots mark openings and follow camera roll. Green checklist entries were encountered
 by the prototype's position rule; they are not evidence of adequate clinical
 inspection. The 22-site labels follow GastroHUN codes, while view direction,
 adequacy and retroflex mechanics are not yet validated.
+
+A right phone tilt aims the tip right, so existing landmarks move left in the
+image. Axial rotation is a separate input. Reset the neutral pose after
+changing your grip.
 

@@ -1,10 +1,12 @@
 // All cubes use the same body diagonal, so tetrahedra agree on shared faces.
 const tetrahedra = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7],
   [0, 6, 4, 7], [0, 4, 5, 7], [0, 5, 1, 7]];
+const partitionThickness = .975;
+export const LUMEN_GRID_STEP = .52;
 
-export function buildLumenMesh(paths, step = 0.65, tissue) {
+export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-  const fieldLimit = 3 * step;
+  const fieldLimit = Math.max(3 * step, partitionThickness + step);
   const padding = fieldLimit + step;
   for (const {points, radius} of paths) {
     for (const point of points) {
@@ -56,7 +58,7 @@ export function buildLumenMesh(paths, step = 0.65, tissue) {
     // outside a separating shell. The shared pharynx
     // still opens both routes at their intended junction.
     const air = fields.airway[id];
-    const gi = Math.max(fields.digestive[id], 1.5 * step - air);
+    const gi = Math.max(fields.digestive[id], partitionThickness - air);
     joined[id] = Math.min(joined[id], air, gi);
   }
 
@@ -69,24 +71,33 @@ export function buildLumenMesh(paths, step = 0.65, tissue) {
         for (let x = 1; x < nx - 1; x++) {
           const id = gridIndex(x,y,z);
           if (joined[id] > step) continue;
-          const {folds,hood,posteriorMounds} = tissue.sample(min[0]+x*step,py,pz);
-          joined[id] = Math.max(joined[id], -Math.min(folds,hood,posteriorMounds));
+          const {folds,vestibular,hood,rim,posteriorMounds,posteriorRim} = tissue.sample(min[0]+x*step,py,pz);
+          joined[id] = Math.max(joined[id], -Math.min(folds,vestibular,hood,rim,posteriorMounds,posteriorRim));
         }
       }
     }
   }
 
-  // Smooth the level set near the wall before extracting it. A single
-  // local pass rounds hard capsule junctions without bridging the partition.
+  const localOffsets = [-plane, 0, plane].flatMap(z =>
+    [-nx, 0, nx].flatMap(y => [-1, 0, 1].map(x => x + y + z))).filter(Boolean);
+  // Smooth the level set near the wall before extracting it. Preserve the
+  // inside/outside classification, except for isolated samples where the
+  // laryngeal tissue meets the lumen wall.
   const field = joined.slice();
   for (let z = 1; z < nz - 1; z++) {
+    const nearLarynx = tissue && Math.abs(min[2]+z*step-tissue.z) < 9;
     for (let y = 1; y < ny - 1; y++) {
       for (let x = 1; x < nx - 1; x++) {
         const id = gridIndex(x,y,z);
         if (Math.abs(joined[id]) >= 2*step) continue;
         const neighbors = joined[id-1]+joined[id+1]+joined[id-nx]+joined[id+nx]+joined[id-plane]+joined[id+plane];
         const smoothed = .57*joined[id] + .43*neighbors/6;
-        field[id] = (smoothed < 0) === (joined[id] < 0) ? smoothed : joined[id]*.5;
+        const inside = joined[id] < 0;
+        if (nearLarynx && localOffsets.every(offset => (joined[id+offset] < 0) !== inside)) {
+          field[id] = neighbors/6;
+        } else {
+          field[id] = (smoothed < 0) === inside ? smoothed : joined[id]*.5;
+        }
       }
     }
   }
@@ -111,7 +122,7 @@ export function buildLumenMesh(paths, step = 0.65, tissue) {
     const length = Math.hypot(...gradient);
     normals.push(...gradient.map(g=>g/(length || 1)));
     if (tissue) {
-      const {folds} = tissue.sample(...v);
+      const folds = Math.abs(v[2]-tissue.z) < 9 ? tissue.sample(...v).folds : Infinity;
       foldTints.push(Math.max(0,1-Math.abs(folds)/.55));
     }
     edges.set(key, index);

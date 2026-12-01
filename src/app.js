@@ -5,7 +5,7 @@ import {descendants,entryWarning,recordProgress,startAttempt,targets} from './le
 import {initialPosition,moveAlongRoute,selectBranch} from './navigation.mjs';
 import {buildLumenMesh} from './lumen-mesh.mjs';
 import {deviceRotation,relativePhonePose} from './phone-orientation.mjs';
-import {breathingDisplacement,breathingOpening,laryngealTissue} from './larynx.mjs';
+import {breathingDisplacement,breathingOpening,laryngealTissue,vestibularEdgeTint,vocalEdgeTint} from './larynx.mjs';
 import {addMucosalTexture} from './mucosa.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
@@ -41,6 +41,7 @@ class ScopeView{
     const larynx=this.curves.larynx;
     const foldDepth=7.3/this.lengths.larynx;
     const origin=larynx.getPointAt(foldDepth);
+    this.foldOrigin=origin;
     const forward=larynx.getTangentAt(foldDepth).normalize();
     const right=forward.clone().cross(new THREE.Vector3(0,1,0)).normalize();
     const anterior=right.clone().cross(forward);
@@ -59,8 +60,9 @@ class ScopeView{
     const colors=new Float32Array(vertices.length);
     const breathingOffsets=new Float32Array(vertices.length);
     const textureWeights=new Float32Array(vertices.length/3);
-    const mucosa=new THREE.Color(0xb44149), laryngealMucosa=new THREE.Color(0xb75b5c);
-    const fold=new THREE.Color(0xf5d1c0), color=new THREE.Color();
+    const mucosa=new THREE.Color(0xb44149), laryngealMucosa=new THREE.Color(0xbe6865);
+    const vestibularMucosa=new THREE.Color(0xc96c6a), fold=new THREE.Color(0xffe6dd);
+    const color=new THREE.Color();
     const vertex=new THREE.Vector3();
     for(let i=0;i<textureWeights.length;i++){
       const offset=i*3;
@@ -68,8 +70,10 @@ class ScopeView{
       const x=delta.dot(right), front=delta.dot(anterior), along=delta.dot(forward);
       const envelope=Math.exp(-((along/6)**4)-((front/4.4)**4)-((x/4.2)**4));
       textureWeights[i]=envelope;
-      const tint=.76*foldTints[i]*Math.exp(-((x/2.0)**2));
-      color.copy(mucosa).lerp(laryngealMucosa,.85*envelope).lerp(fold,tint).toArray(colors,offset);
+      const tint=.95*foldTints[i]*vocalEdgeTint(x,front,along);
+      color.copy(mucosa).lerp(laryngealMucosa,.85*envelope)
+        .lerp(vestibularMucosa,.60*vestibularEdgeTint(x,front,along))
+        .lerp(fold,tint).toArray(colors,offset);
       vertex.copy(right).multiplyScalar(breathingDisplacement(x,front,along)).toArray(breathingOffsets,offset);
     }
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
@@ -87,8 +91,11 @@ class ScopeView{
   render(s,elapsedMs){
     const curve=this.curves[s.segment],u=Math.min(1,Math.max(0,s.u)),pos=curve.getPointAt(u),tan=curve.getTangentAt(u).normalize();
     this.camera.position.copy(pos);this.camera.up.set(0,1,0);this.camera.lookAt(pos.clone().add(tan));
-    // Tight sections receive less light to retain the shape of nearby tissue.
-    this.light.intensity=95*Math.min(1,(segments[s.segment].r/4.8)**1.8);
+    // Lower the light as the tip approaches the folds so nearby pink tissue
+    // retains its color and the pale medial edges remain distinct.
+    const foldDistance=pos.distanceTo(this.foldOrigin);
+    const larynxExposure=.30+.70*THREE.MathUtils.smoothstep(foldDistance,4,10);
+    this.light.intensity=95*Math.min(1,(segments[s.segment].r/4.8)**1.8)*larynxExposure;
     const q=this.camera.quaternion.clone(),local=new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(s.bendY*.45),THREE.MathUtils.degToRad(-s.bendX*.45),THREE.MathUtils.degToRad(s.roll),'YXZ'));this.camera.quaternion.copy(q.multiply(local));
     this.lumen.morphTargetInfluences[0]=this.reduceMotion.matches?.5:breathingOpening(elapsedMs);
     this.renderer.render(this.scene,this.camera);

@@ -19,12 +19,13 @@ terminals are closed. Motion follows the centerline.
 Physical wall contact, loop formation, friction, and tip deflection remain
 outside the prototype. The shape is procedural and awaits anatomical review.
 
-The synthetic larynx uses two tapered folds, an open glottic gap, and a
-rounded epiglottic contour and arytenoid mounds. UAAL annotations served as a
-visual reference. Pale fold edges and procedural mucosal texture help distinguish
-the laryngeal landmarks. The glottic gap widens and narrows in a simplified
-breathing cycle. Local smoothing preserves the sampled inside/outside
-classification. [UAAL paper](https://doi.org/10.1038/s41597-025-06169-0)
+The synthetic larynx uses true vocal folds that meet anteriorly, a triangular
+glottic opening, vestibular folds farther out and upstream, a curved epiglottis,
+and paired arytenoid mounds. An atlas illustration and UAAL clinical frames
+served as visual references. The pale medial edges widen apart during a
+simplified breathing cycle while the anterior commissure stays fixed.
+The finer grid resolves the fold edges, and local smoothing removes isolated
+samples at tissue junctions. [UAAL paper](https://doi.org/10.1038/s41597-025-06169-0)
 
 Opening labels project centerline anchors into the scope view and use a
 wall intersection check to omit occluded anchors. The phone controller

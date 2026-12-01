@@ -1,13 +1,56 @@
 // UAAL was used as a visual reference. Dimensions are in synthetic model units.
+const anteriorCommissure = 2.45;
+const vestibularOffset = .68;
+
+function glotticHalfWidth(anterior) {
+  return .18 + .36 * Math.max(0, anteriorCommissure - anterior);
+}
+
+function foldLevel(anterior) {
+  return .08 - .12 * anterior;
+}
+
+function roundedIntersection(a, b, radius) {
+  const overlap = Math.max(0, radius - Math.abs(a - b)) / radius;
+  return Math.max(a, b) + overlap * overlap * radius * .25;
+}
+
 export function laryngealTissue(x, anterior, downstream) {
   const lateral = Math.abs(x);
-  const foldAxis = lateral + 0.37*anterior - 2.4;
-  const folds = (Math.hypot(foldAxis/1.8, anterior/2.9, downstream/.76)-1)*.76;
-  const hoodCenter = 2.65 - .06*x*x;
-  const hood = (Math.hypot(x/3.45, (anterior-hoodCenter)/1.05, (downstream+3.4)/.9)-1)*.9;
-  const posteriorMounds = (Math.hypot((lateral-2.48)/1.25, (anterior+2.38)/1.08,
-    (downstream+.85)/1.07)-1)*1.07;
-  return {folds, hood, posteriorMounds};
+  const foldDepth = downstream - foldLevel(anterior);
+  // The two medial margins meet toward the anterior commissure and diverge
+  // toward the arytenoids. The folds are continuous with the lateral walls.
+  const foldProfile = (Math.hypot((anterior-.18)/2.83, foldDepth/.91)-1)*.91;
+  const folds = roundedIntersection(foldProfile, glotticHalfWidth(anterior)-lateral, .28);
+
+  // The vestibular folds sit above and farther out than the true folds.
+  const vestibularProfile = (Math.hypot((anterior-.15)/2.47, (foldDepth+1.56)/.81)-1)*.81;
+  const vestibular = roundedIntersection(vestibularProfile, glotticHalfWidth(anterior)+vestibularOffset-lateral, .32);
+
+  const hoodCenter = 2.57 - .16*x*x + .035*x;
+  const hoodDepth = -2.25 + .11*x*x;
+  const hood = (Math.hypot(x/3.62, (anterior-hoodCenter)/.76, (downstream-hoodDepth)/1.13)-1)*.76;
+  const rimCenter = 2.66 + .14*anterior;
+  const rim = (Math.hypot((lateral-rimCenter)/1.02, (anterior+.12)/3.2,
+    (downstream+1.92+.19*anterior)/.95)-1)*.95;
+
+  const posteriorMounds = (Math.hypot((lateral-1.82)/1.03, (anterior+2.38)/.85,
+    (downstream+1.62)/1.13)-1)*.85;
+  const posteriorCenter = -3.13 + .09*x*x - .22*Math.exp(-((x/.82)**2));
+  const posteriorRim = (Math.hypot(x/2.85, (anterior-posteriorCenter)/.82,
+    (downstream+.90)/1.25)-1)*.82;
+  return {folds, vestibular, hood, rim, posteriorMounds, posteriorRim};
+}
+
+export function vocalEdgeTint(x, anterior, downstream) {
+  const edgeOffset = Math.abs(x) - glotticHalfWidth(anterior);
+  return Math.exp(-(((edgeOffset-.07)/.41)**2)-(((downstream-foldLevel(anterior))/.97)**4));
+}
+
+export function vestibularEdgeTint(x, anterior, downstream) {
+  const edgeOffset = Math.abs(x) - glotticHalfWidth(anterior) - vestibularOffset;
+  const levelOffset = downstream - foldLevel(anterior) + 1.56;
+  return Math.exp(-((edgeOffset/.65)**2)-((levelOffset/1.02)**2)-((anterior/2.35)**4));
 }
 
 const BREATH_PERIOD_MS = 4200;
@@ -20,8 +63,9 @@ export function breathingOpening(elapsedMs) {
 }
 
 export function breathingDisplacement(x, anterior, downstream) {
-  const alongFold = Math.exp(-(((anterior+.75)/2.85)**2));
-  const acrossGlottis = Math.exp(-((downstream/1.55)**2));
+  const fromCommissure = Math.max(0, Math.min(1, (anteriorCommissure-anterior)/3.6));
+  const alongFold = fromCommissure * Math.exp(-(((anterior+.7)/2.8)**4));
+  const acrossGlottis = Math.exp(-(((downstream-foldLevel(anterior))/1.2)**2));
   const nearMedialEdge = Math.exp(-((x/3.2)**4));
-  return .66*Math.tanh(x/.5)*nearMedialEdge*alongFold*acrossGlottis;
+  return .72*Math.tanh(x/.5)*nearMedialEdge*alongFold*acrossGlottis;
 }

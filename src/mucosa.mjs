@@ -37,7 +37,7 @@ export function addMucosalTexture(material) {
         float vessel = abs(sin(p.y*4.4 + p.z*2.3 + 6.0*mucosaNoise(p*0.75)));
         float delicateLines = (1.0-smoothstep(0.02,0.22,vessel))*smoothstep(0.43,0.76,mucosaNoise(p*1.8));
         diffuseColor.rgb *= mix(vec3(1), vec3(1.0+mottle+grain)
-            - delicateLines * vec3(0.11, 0.32, 0.24), mucosaWeight);
+            - delicateLines * vec3(0.06, 0.18, 0.14), mucosaWeight);
       }
     `);
   };

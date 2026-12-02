@@ -78,8 +78,8 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
         for (let x = 1; x < nx - 1; x++) {
           const id = gridIndex(x,y,z);
           if (joined[id] > step) continue;
-          const {folds,vestibular,epiglottis,rim,posteriorMounds,posteriorRim,postcricoid} = tissue.sample(min[0]+x*step,py,pz);
-          joined[id] = Math.max(joined[id], -Math.min(folds,vestibular,epiglottis,rim,posteriorMounds,posteriorRim,postcricoid));
+          const {folds,vestibular,epiglottis,rim,posteriorMounds,posteriorRim} = tissue.sample(min[0]+x*step,py,pz);
+          joined[id] = Math.max(joined[id], -Math.min(folds,vestibular,epiglottis,rim,posteriorMounds,posteriorRim));
         }
       }
     }

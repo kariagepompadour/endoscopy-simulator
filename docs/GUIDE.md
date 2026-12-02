@@ -45,9 +45,10 @@ checkboxes to show schematic lungs, heart, liver, diaphragm, and body surface in
 The **Overview** button toggles the panel.
 Use **Anatomy labels** at the top of the controls or beneath the phone view to
 toggle the current location and labels in the view. Facing the larynx, the
-model shows the epiglottis, the laryngeal inlet, and both piriform recesses.
-Both recesses lead toward the esophageal inlet, which comes into view farther
-along the route. In the digestive route,
+model shows the projecting epiglottis, the laryngeal inlet, and the shallow
+piriform recesses as landmarks on either side. The upper-GI path follows the
+hypopharynx behind the larynx to a single esophageal inlet, which comes into
+view from deeper in the hypopharynx. In the digestive route,
 the dot marks a nearby visible opening such as the cardia or pylorus, or the
 local wall when the next opening is out of view. The GastroHUN list is a
 22-site gastric reference. Entries that require retroflexion are marked

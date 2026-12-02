@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {piriformIds, segments} from '../src/anatomy.js';
+import {piriformRecesses, segments} from '../src/anatomy.js';
 import {descendants, entryWarning, recordProgress, startAttempt, targets} from '../src/learning.mjs';
 
 const airway = descendants(segments, 'larynx');
-const digestive = new Set([...piriformIds, ...descendants(segments, 'esophagus')]);
+const digestive = descendants(segments, 'hypopharynx');
 
 test('each training target is reachable in the intended route', () => {
   assert.equal(digestive.has(targets[0]), true);
   assert.equal(targets.slice(1).every(id => airway.has(id) && !segments[id].next.length), true);
   assert.equal(airway.has('pharynx'), false);
   assert.equal([...airway].some(id => digestive.has(id)), false);
-  assert.equal(segments.pharynx.next.includes('esophagus'), false);
-  for (const recess of piriformIds) {
-    assert.ok(segments.pharynx.next.includes(recess));
-    assert.ok(descendants(segments, recess).has('duodenum'));
+  assert.deepEqual(segments.pharynx.next, ['larynx', 'hypopharynx']);
+  assert.deepEqual(segments.hypopharynx.next, ['esophagus']);
+  for (const {id} of piriformRecesses) {
+    assert.equal(Object.hasOwn(segments, id), false);
   }
 });
 
@@ -34,14 +34,10 @@ test('upper GI task counts distinct wrong-lumen entries, without blocking recove
 
 test('bronchoscopy tasks warn on the digestive route and require the selected segment', () => {
   const initial = startAttempt('RB1');
-  for (const recess of piriformIds) {
-    const viaRecess = recordProgress(initial, 'pharynx', recess, .01);
-    assert.equal(viaRecess.wrongEntries, 1);
-    assert.equal(recordProgress(viaRecess, recess, 'esophagus', .01), viaRecess);
-    assert.equal(entryWarning(recess, 'training', 'RB1', airway, digestive), 'trainingGI');
-  }
-  const entered = recordProgress(initial, 'pharynx', 'rightPiriform', .01);
+  const entered = recordProgress(initial, 'pharynx', 'hypopharynx', .01);
   assert.equal(entered.wrongEntries, 1);
+  assert.equal(recordProgress(entered, 'hypopharynx', 'esophagus', .01), entered);
+  assert.equal(entryWarning('hypopharynx', 'training', 'RB1', airway, digestive), 'trainingGI');
   assert.equal(recordProgress(entered, 'RB2', 'RB2', .90).reached, false);
   assert.equal(recordProgress(entered, 'RB1', 'RB1', .5).reached, true);
   assert.equal(entryWarning('stomach', 'training', 'RB1', airway, digestive), 'trainingGI');

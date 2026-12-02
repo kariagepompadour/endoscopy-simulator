@@ -11,17 +11,25 @@ export function esophagealInletScale(z){
 }
 
 const lowerPharynx=p(0,-1,-34), esophagealInlet=p(0,-7.3,-47);
-export const piriformIds=['rightPiriform','leftPiriform'];
-function piriformRoute(side,label){
- return {label,r:2.15,points:[lowerPharynx,p(side*3.85,-1.15,-37.5),
-  p(side*4.1,-3.2,-41.5),p(side*2.8,-6.1,-44.75),esophagealInlet],next:['esophagus']};
+function hypopharyngealScale(z){
+ // The mucosal walls come together behind the cricoid, over the inlet.
+ const pharyngealWidth=.56+.44*smooth((z+41)/6);
+ const inletNarrowing=.44+.56*smooth((z+46.7)/3.2);
+ return pharyngealWidth*inletNarrowing;
 }
+// Shallow lateral extensions of the same hypopharyngeal cavity. These are
+// surface landmarks; only the posterior hypopharynx continues to the inlet.
+export const piriformRecesses=[-1,1].map(side=>({
+ id:side<0?'rightPiriform':'leftPiriform',
+ points:[p(side*3.3,-2.5,-33),p(side*4.0,-3.4,-38.1),p(side*2.75,-4.6,-40.0)],
+ radius:1.38,endRadius:.48,
+}));
 
 export const segments={
  oral:{label:{en:'Oral cavity',ja:'口腔'},r:5.2,points:[p(0,0,8),p(0,0,0),p(0,-1,-10),p(0,-2,-18)],next:['pharynx']},
- pharynx:{label:{en:'Pharynx (synthetic)',ja:'咽頭（合成）'},r:5.8,points:[p(0,-2,-18),p(0,-2,-26),lowerPharynx],next:['larynx',...piriformIds]},
- rightPiriform:piriformRoute(-1,{en:'Right piriform recess',ja:'右梨状陥凹'}),
- leftPiriform:piriformRoute(1,{en:'Left piriform recess',ja:'左梨状陥凹'}),
+ pharynx:{label:{en:'Pharynx (synthetic)',ja:'咽頭（合成）'},r:5.8,points:[p(0,-2,-18),p(0,-2,-26),lowerPharynx],next:['larynx','hypopharynx']},
+ hypopharynx:{label:{en:'Hypopharynx',ja:'下咽頭'},r:3.15,yScale:hypopharyngealScale,points:[lowerPharynx,p(0,-4.1,-37.4),
+  p(0,-7.65,-41),p(0,-8.05,-44.6),esophagealInlet],next:['esophagus']},
  esophagus:{label:{en:'Esophagus',ja:'食道'},r:3.2,yScale:esophagealInletScale,points:[esophagealInlet,p(-1,-8,-62),p(0,-10,-96),p(0,-13,-133),p(2,-13,-153)],next:['cardia']},
  cardia:{label:{en:'Cardia',ja:'噴門'},r:4.5,points:[p(2,-13,-153),p(4,-11,-160),p(8,-8,-167)],next:['stomach']},
  stomach:{label:{en:'Stomach (synthetic)',ja:'胃（合成）'},r:10.5,points:[p(8,-8,-167),p(15,-3,-171),p(15,-10,-179),p(9,-15,-190),p(2,-14,-198),p(-4,-8,-203)],next:['pylorus']},

@@ -19,9 +19,9 @@ export function epiglottisProfile(x, anterior, downstream) {
   // The leaf rises from its anterior attachment. Its free edge curves
   // toward the inlet above the anterior ends of the vocal folds.
   const across = x / 4.35;
-  const along = anterior - (3.58 - .15*x*x);
-  const depth = downstream + 2.85 - .24*along - .52*across*across;
-  return (Math.hypot(across*across, along/2.22, depth/.90) - 1)*.90;
+  const along = anterior - (3.1 - .13*x*x + .035*x);
+  const depth = downstream + 3.03 - .25*along - .54*across*across;
+  return (Math.hypot(across*across, along/2.65, depth/1.08) - 1)*1.08;
 }
 
 export function laryngealTissue(x, anterior, downstream) {
@@ -45,10 +45,8 @@ export function laryngealTissue(x, anterior, downstream) {
   const posteriorCenter = -3.13 + .09*x*x - .22*Math.exp(-((x/.82)**2));
   const posteriorRim = (Math.hypot(x/2.85, (anterior-posteriorCenter)/.82,
     (downstream+.90)/1.25)-1)*.82;
-  // Posterior tissue separates the lateral views of the lower pharynx.
-  const postcricoid = (Math.hypot(x/2.78, (anterior+8.6)/2.7, (downstream+2)/2.92)-1)*2.7;
   return {folds, vestibular, epiglottis:epiglottisProfile(x,anterior,downstream), rim,
-    posteriorMounds, posteriorRim, postcricoid};
+    posteriorMounds, posteriorRim};
 }
 
 export function vocalEdgeTint(x, anterior, downstream) {

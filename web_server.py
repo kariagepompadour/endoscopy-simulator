@@ -356,7 +356,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 ALLOWED_SEGMENTS = frozenset({
-    "oral", "pharynx", "rightPiriform", "leftPiriform", "esophagus", "cardia", "stomach", "pylorus", "duodenum",
+    "oral", "pharynx", "hypopharynx", "esophagus", "cardia", "stomach", "pylorus", "duodenum",
     "larynx", "trachea", "rightMain", "leftMain", "rUpper", "bronchusIntermedius",
     "rMiddle", "rLower", "lUpper", "lLower", "RB1", "RB2", "RB3", "RB4", "RB5",
     "RB6", "RB8", "LB1_2", "LB3", "LB6", "LB8"

@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {segments,gastric22,gastricRegion,piriformIds} from './anatomy.js';
+import {segments,gastric22,gastricRegion,piriformRecesses} from './anatomy.js';
 import {lang,t,setLanguage} from './i18n.js';
 import {descendants,entryWarning,recordProgress,startAttempt,targets} from './learning.mjs';
 import {initialPosition,moveAlongRoute,selectBranch,wrapRoll} from './navigation.mjs';
@@ -12,8 +12,7 @@ import {ScopeOverview} from './scope-overview.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
 setLanguage(lang);
-const airway=descendants(segments,'larynx'),esophagealRoute=descendants(segments,'esophagus');
-const digestive=new Set([...piriformIds,...esophagealRoute]);
+const airway=descendants(segments,'larynx'),digestive=descendants(segments,'hypopharynx');
 const digestiveWallLabels={esophagus:'esophagealWall',stomach:'gastricWall',duodenum:'duodenalWall'};
 const digestiveWallProbes=[[.42,-.30],[-.42,-.30],[.25,.48]];
 const gastricRetroflexCodes=new Set(['A5','L5','P5']);
@@ -53,6 +52,7 @@ class ScopeView{
       const group=airway.has(id)?'airway':digestive.has(id)?'digestive':'shared';
       paths.push({id,points:curve.getSpacedPoints(Math.ceil(this.lengths[id])).map(point=>point.toArray()),radius:s.r,yScale:s.yScale,group});
     }
+    paths.push(...piriformRecesses);
     const larynx=this.curves.larynx;
     const foldDepth=7.3/this.lengths.larynx;
     const origin=larynx.getPointAt(foldDepth);
@@ -60,7 +60,7 @@ class ScopeView{
     const forward=larynx.getTangentAt(foldDepth).normalize();
     const right=forward.clone().cross(new THREE.Vector3(0,1,0)).normalize();
     const anterior=right.clone().cross(forward);
-    this.epiglottisAnchor=origin.clone().addScaledVector(anterior,1.75).addScaledVector(forward,-3.29);
+    this.epiglottisAnchor=origin.clone().addScaledVector(anterior,.88).addScaledVector(forward,-3.55);
     const delta=new THREE.Vector3();
     const tissue={
       z:origin.z,
@@ -198,9 +198,13 @@ class ScopeView{
     if(s.segment!==this.labelSegment){
       this.labelSegment=s.segment;
       this.openingLabels.replaceChildren();
-      this.markers=next.map(id=>({...this.createMarker(id),id}));
-      this.epiglottisMarker=s.segment==='pharynx'?this.createMarker('epiglottis','landmark'):null;
-      this.wallMarker=esophagealRoute.has(s.segment)?this.createMarker(s.segment,'current'):null;
+      this.markers=next.filter(id=>id!=='hypopharynx').map(id=>({...this.createMarker(id),id}));
+      this.landmarks=s.segment==='pharynx'?[
+        {...this.createMarker('epiglottis','landmark'),id:'epiglottis',anchors:[this.epiglottisAnchor],surfaceTolerance:.85},
+        ...piriformRecesses.map(({id,points})=>({...this.createMarker(id,'landmark'),id,
+          anchors:[new THREE.Vector3(...points[1]),new THREE.Vector3(...points[0])]})),
+      ]:[];
+      this.wallMarker=inDigestiveRoute&&s.segment!=='hypopharynx'?this.createMarker(s.segment,'current'):null;
     }
     const openings=showExits?this.projectOpenings(s.segment,s.u,s):null;
     let exitVisible=false;
@@ -212,9 +216,9 @@ class ScopeView{
       this.placeMarker(entry,position,title);
       exitVisible ||= Boolean(position);
     }
-    if(this.epiglottisMarker){
-      const point=this.projectVisibleAnchor([this.epiglottisAnchor],this.camera,.85);
-      this.placeMarker(this.epiglottisMarker,point,t('epiglottis'));
+    for(const entry of this.landmarks){
+      const point=this.projectVisibleAnchor(entry.anchors,this.camera,entry.surfaceTolerance);
+      this.placeMarker(entry,point,t(entry.id));
     }
     if(this.wallMarker){
       const key=digestiveWallLabels[s.segment];
@@ -404,9 +408,9 @@ function initScopeOverview(view){
   const canvas=$('scopeOverview'),resetView=$('resetScopeOverview');
   const layers=$('scopeContextLayers');
   try{
-    const routes=[['oral','pharynx'],...piriformIds.map(id=>[id]),[...esophagealRoute]].map(route=>route.flatMap(id=>
-      view.curves[id].getSpacedPoints(Math.ceil(view.lengths[id]))));
-    const overview=new ScopeOverview(THREE,canvas,resetView,view.lumen.geometry,routes);
+    const route=['oral','pharynx',...digestive].flatMap(id=>
+      view.curves[id].getSpacedPoints(Math.ceil(view.lengths[id])));
+    const overview=new ScopeOverview(THREE,canvas,resetView,view.lumen.geometry,route);
     view.overview=overview;
     for(const input of layers.querySelectorAll('input')){
       if(input.checked)overview.setContextLayer(input.value,true);

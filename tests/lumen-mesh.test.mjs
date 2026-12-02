@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildLumenMesh, LUMEN_GRID_STEP} from '../src/lumen-mesh.mjs';
-import {esophagealInletScale, piriformIds, segments} from '../src/anatomy.js';
+import {esophagealInletScale, piriformRecesses, segments} from '../src/anatomy.js';
 import {descendants} from '../src/learning.mjs';
 import {breathingDisplacement, breathingOpening, laryngealTissue, vocalEdgeTint} from '../src/larynx.mjs';
 
@@ -50,13 +50,14 @@ test('capsule overlap between airway and digestive routes leaves a wall', () => 
 
 test('the prototype centerline graph forms one closed wall through the junctions', () => {
   const airway = descendants(segments, 'larynx');
-  const digestive = new Set([...piriformIds, ...descendants(segments, 'esophagus')]);
+  const digestive = descendants(segments, 'hypopharynx');
   const paths = Object.entries(segments).map(([id, segment]) => ({
     group: airway.has(id) ? 'airway' : digestive.has(id) ? 'digestive' : 'shared',
     points: segment.points,
     radius: segment.r,
     yScale: segment.yScale,
   }));
+  paths.push(...piriformRecesses);
   const tissue = {z:-40, sample:(x,y,z)=>laryngealTissue(x,y-3.1,-z-40)};
   assert.equal(inspect(buildLumenMesh(paths, LUMEN_GRID_STEP, tissue)), 1);
 });
@@ -87,8 +88,8 @@ test('the laryngeal folds narrow the open airway without closing the center path
   assert.ok(mesh.foldTints.some(weight => weight > .6));
   assert.ok(laryngealTissue(-2.3,0,0).folds < 0);
   assert.ok(laryngealTissue(2.3,0,0).folds < 0);
-  assert.ok(laryngealTissue(0,1.75,-3.29).epiglottis < 0, 'free edge projects above the inlet');
-  assert.ok(laryngealTissue(2.4,1.75,-3.29).epiglottis < 0, 'the visible edge spans the inlet');
+  assert.ok(laryngealTissue(0,.88,-3.55).epiglottis < 0, 'free edge projects above the inlet');
+  assert.ok(laryngealTissue(2.4,.88,-3.55).epiglottis < 0, 'the visible edge spans the inlet');
   assert.ok(laryngealTissue(0,5.2,-2.56).epiglottis < 0, 'leaf reaches the anterior wall');
   assert.ok(laryngealTissue(4.5,2.95,-3.59).epiglottis > 0, 'leaf tapers at the lateral edge');
   assert.ok(laryngealTissue(.7,1.15,0).folds < 0);

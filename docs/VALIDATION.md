@@ -2,6 +2,16 @@
 
 ## Executed 2026-12-02
 
+- Reworked the synthetic hypopharynx after comparing the normal endoscopic
+  view, the postcricoid anatomy, and a close view of the esophageal inlet.
+  In Chromium, the projecting epiglottis and shallow lateral recesses were
+  visible in the frontal view. The inlet was occluded by the mesh there
+  and became visible farther down the single posterior route. Advanced to
+  the duodenum via this route and to the trachea via the larynx. The model
+  simplifies the inlet and does not simulate opening during swallowing.
+  [Normal hypopharynx and postcricoid region, Figure 1A–B](https://pmc.ncbi.nlm.nih.gov/articles/PMC6247097/pdf/#page=3) ·
+  [Annotated close view of the inlet](https://furuhata.exblog.jp/36474984/)
+
 - In Chromium, checked the transverse esophageal inlet and both piriform
   recess labels, advanced through the esophagus to the duodenum, and toggled
   the diaphragm in the overview. The gastric reference still showed 22

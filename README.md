@@ -1,12 +1,25 @@
-# Endoscopy Simulator
+# Endoscopy Simulator (prototype)
 
-[日本語版 README](README_JA.md)
+<table>
+<tr>
+<td valign="top" width="480">
 
-A free browser-based educational prototype that places an upper-GI endoscope
-and bronchoscope in one continuous navigable space. The current Phase 0 build
-implements procedural, explicitly unvalidated lumen geometry from the oral
-cavity to the duodenum and to lobar/selected segmental bronchi. It does **not**
-yet contain a clinically validated anatomical model.
+日本語版: [README_JA.md](README_JA.md)
+
+A free browser-based educational simulator that places an upper-GI endoscope and a bronchoscope in one continuous navigable space, from the oral cavity to the duodenum and to the lobar and selected segmental bronchi. A phone can be paired as the scope: tilt it to steer the view while the PC mouse inserts and withdraws.
+
+**Live demo:** https://endoscopy-simulator.onrender.com - hosted on a free plan, so the first load after idle can take about a minute.
+
+</td>
+<td valign="top" width="320">
+
+<img src="docs/images/poster_en.jpeg" width="320" alt="Endoscopy Simulator - use your phone as a scope">
+
+</td>
+</tr>
+</table>
+
+> **Development-stage educational prototype - not for diagnosis or clinical use.** The current Phase 0 build uses procedural, explicitly unvalidated lumen geometry. It does **not** yet contain a clinically validated anatomical model.
 
 ## Run locally
 

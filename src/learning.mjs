@@ -1,3 +1,5 @@
+import {piriformIds} from './anatomy.js';
+
 export const targets = ['duodenum', 'RB1', 'RB4', 'RB6', 'LB1_2', 'LB6'];
 
 export function descendants(segments, root) {
@@ -25,7 +27,7 @@ export function entryWarning(segment, mode, target, airway, digestive) {
 
 export function recordProgress(attempt, previous, segment, position) {
   if (attempt.reached) return attempt;
-  if (previous === 'pharynx' && segment === (attempt.target === 'duodenum' ? 'larynx' : 'esophagus')) {
+  if (previous === 'pharynx' && (attempt.target === 'duodenum' ? segment === 'larynx' : piriformIds.includes(segment))) {
     return {...attempt, wrongEntries: attempt.wrongEntries + 1};
   }
   if (segment === attempt.target && position >= 0.5) return {...attempt, reached: true};

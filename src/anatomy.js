@@ -7,19 +7,22 @@ const smooth = value => {
 
 export function esophagealInletScale(z){
  // A short transverse slit below the posterior hypopharynx.
- return 1-.77*smooth((z+47)/3)*smooth((-36-z)/3);
+ return 1-.77*smooth((z+53)/3)*smooth((-43-z)/3);
 }
 
-export const piriformRecesses = [-1,1].map(side=>({
- id:side<0?'rightPiriform':'leftPiriform',
- points:[p(side*3.25,-.7,-32.5),p(side*4.65,-1.15,-40.5)],
- radius:1.95,endRadius:.62,
-}));
+const lowerPharynx=p(0,-1,-34), esophagealInlet=p(0,-7.3,-47);
+export const piriformIds=['rightPiriform','leftPiriform'];
+function piriformRoute(side,label){
+ return {label,r:2.15,points:[lowerPharynx,p(side*3.85,-1.15,-37.5),
+  p(side*4.1,-3.2,-41.5),p(side*2.8,-6.1,-44.75),esophagealInlet],next:['esophagus']};
+}
 
 export const segments={
  oral:{label:{en:'Oral cavity',ja:'口腔'},r:5.2,points:[p(0,0,8),p(0,0,0),p(0,-1,-10),p(0,-2,-18)],next:['pharynx']},
- pharynx:{label:{en:'Pharynx (synthetic)',ja:'咽頭（合成）'},r:5.8,points:[p(0,-2,-18),p(0,-2,-26),p(0,-1,-34)],next:['esophagus','larynx']},
- esophagus:{label:{en:'Esophagus',ja:'食道'},r:3.2,yScale:esophagealInletScale,points:[p(0,-1,-34),p(0,-5,-44),p(-1,-8,-62),p(0,-10,-96),p(0,-13,-133),p(2,-13,-153)],next:['cardia']},
+ pharynx:{label:{en:'Pharynx (synthetic)',ja:'咽頭（合成）'},r:5.8,points:[p(0,-2,-18),p(0,-2,-26),lowerPharynx],next:['larynx',...piriformIds]},
+ rightPiriform:piriformRoute(-1,{en:'Right piriform recess',ja:'右梨状陥凹'}),
+ leftPiriform:piriformRoute(1,{en:'Left piriform recess',ja:'左梨状陥凹'}),
+ esophagus:{label:{en:'Esophagus',ja:'食道'},r:3.2,yScale:esophagealInletScale,points:[esophagealInlet,p(-1,-8,-62),p(0,-10,-96),p(0,-13,-133),p(2,-13,-153)],next:['cardia']},
  cardia:{label:{en:'Cardia',ja:'噴門'},r:4.5,points:[p(2,-13,-153),p(4,-11,-160),p(8,-8,-167)],next:['stomach']},
  stomach:{label:{en:'Stomach (synthetic)',ja:'胃（合成）'},r:10.5,points:[p(8,-8,-167),p(15,-3,-171),p(15,-10,-179),p(9,-15,-190),p(2,-14,-198),p(-4,-8,-203)],next:['pylorus']},
  pylorus:{label:{en:'Pylorus',ja:'幽門'},r:2.8,points:[p(-4,-8,-203),p(-8,-8,-206),p(-11,-10,-210)],next:['duodenum']},

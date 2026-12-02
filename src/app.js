@@ -1,18 +1,19 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {segments,gastric22,gastricRegion,piriformRecesses} from './anatomy.js';
+import {segments,gastric22,gastricRegion,piriformIds} from './anatomy.js';
 import {lang,t,setLanguage} from './i18n.js';
 import {descendants,entryWarning,recordProgress,startAttempt,targets} from './learning.mjs';
 import {initialPosition,moveAlongRoute,selectBranch,wrapRoll} from './navigation.mjs';
 import {buildLumenMesh} from './lumen-mesh.mjs';
 import {canApplyPhonePose,deviceRotation,relativePhonePose} from './phone-orientation.mjs';
 import {bindPhoneDrag} from './phone-drag.mjs';
-import {breathingDisplacement,breathingOpening,laryngealTissue,vestibularEdgeTint,vocalEdgeTint} from './larynx.mjs';
+import {breathingDisplacement,breathingOpening,epiglottisProfile,laryngealTissue,vestibularEdgeTint,vocalEdgeTint} from './larynx.mjs';
 import {addMucosalTexture,buildMucosaCoordinates} from './mucosa.mjs';
 import {ScopeOverview} from './scope-overview.mjs';
 
 const $=id=>document.getElementById(id), isPhone=new URLSearchParams(location.search).has('phone');
 setLanguage(lang);
-const airway=descendants(segments,'larynx'),digestive=descendants(segments,'esophagus');
+const airway=descendants(segments,'larynx'),esophagealRoute=descendants(segments,'esophagus');
+const digestive=new Set([...piriformIds,...esophagealRoute]);
 const digestiveWallLabels={esophagus:'esophagealWall',stomach:'gastricWall',duodenum:'duodenalWall'};
 const digestiveWallProbes=[[.42,-.30],[-.42,-.30],[.25,.48]];
 const gastricRetroflexCodes=new Set(['A5','L5','P5']);
@@ -52,7 +53,6 @@ class ScopeView{
       const group=airway.has(id)?'airway':digestive.has(id)?'digestive':'shared';
       paths.push({id,points:curve.getSpacedPoints(Math.ceil(this.lengths[id])).map(point=>point.toArray()),radius:s.r,yScale:s.yScale,group});
     }
-    paths.push(...piriformRecesses);
     const larynx=this.curves.larynx;
     const foldDepth=7.3/this.lengths.larynx;
     const origin=larynx.getPointAt(foldDepth);
@@ -60,6 +60,7 @@ class ScopeView{
     const forward=larynx.getTangentAt(foldDepth).normalize();
     const right=forward.clone().cross(new THREE.Vector3(0,1,0)).normalize();
     const anterior=right.clone().cross(forward);
+    this.epiglottisAnchor=origin.clone().addScaledVector(anterior,1.75).addScaledVector(forward,-3.29);
     const delta=new THREE.Vector3();
     const tissue={
       z:origin.z,
@@ -77,6 +78,7 @@ class ScopeView{
     const textureWeights=new Float32Array(vertices.length/3);
     const mucosa=new THREE.Color(0xb44149), laryngealMucosa=new THREE.Color(0xbe6865);
     const vestibularMucosa=new THREE.Color(0xc96c6a), fold=new THREE.Color(0xffe6dd);
+    const epiglotticMucosa=new THREE.Color(0xd67c75);
     const color=new THREE.Color();
     const vertex=new THREE.Vector3();
     for(let i=0;i<textureWeights.length;i++){
@@ -86,8 +88,10 @@ class ScopeView{
       const envelope=Math.exp(-((along/6)**4)-((front/4.4)**4)-((x/4.2)**4));
       textureWeights[i]=envelope;
       const tint=.95*foldTints[i]*vocalEdgeTint(x,front,along);
+      const epiglotticTint=.64*(1-THREE.MathUtils.smoothstep(Math.abs(epiglottisProfile(x,front,along)),.12,.42));
       color.copy(mucosa).lerp(laryngealMucosa,.85*envelope)
         .lerp(vestibularMucosa,.60*vestibularEdgeTint(x,front,along))
+        .lerp(epiglotticMucosa,epiglotticTint)
         .lerp(fold,tint).toArray(colors,offset);
       vertex.copy(right).multiplyScalar(breathingDisplacement(x,front,along)).toArray(breathingOffsets,offset);
     }
@@ -163,7 +167,7 @@ class ScopeView{
     this.positionCamera(camera,segment,u,steering);
     const openings=new Map();
     for(const id of segments[segment].next){
-      const point=this.visibleOpening(this.anchorsFor(segment,id),camera);
+      const point=this.projectVisibleAnchor(this.anchorsFor(segment,id),camera);
       if(point)openings.set(id,point.clone());
     }
     this.openingProjection={key,openings};
@@ -195,11 +199,8 @@ class ScopeView{
       this.labelSegment=s.segment;
       this.openingLabels.replaceChildren();
       this.markers=next.map(id=>({...this.createMarker(id),id}));
-      this.recessMarkers=s.segment==='pharynx'?piriformRecesses.map(({id,points})=>{
-        const mouth=new THREE.Vector3(...points[0]),tip=new THREE.Vector3(...points[1]);
-        return {...this.createMarker(id,'landmark'),id,anchors:[mouth.lerp(tip,.68),tip]};
-      }):[];
-      this.wallMarker=inDigestiveRoute?this.createMarker(s.segment,'current'):null;
+      this.epiglottisMarker=s.segment==='pharynx'?this.createMarker('epiglottis','landmark'):null;
+      this.wallMarker=esophagealRoute.has(s.segment)?this.createMarker(s.segment,'current'):null;
     }
     const openings=showExits?this.projectOpenings(s.segment,s.u,s):null;
     let exitVisible=false;
@@ -211,8 +212,9 @@ class ScopeView{
       this.placeMarker(entry,position,title);
       exitVisible ||= Boolean(position);
     }
-    for(const entry of this.recessMarkers){
-      this.placeMarker(entry,showExits?this.visibleOpening(entry.anchors,this.camera):null,t(entry.id));
+    if(this.epiglottisMarker){
+      const point=this.projectVisibleAnchor([this.epiglottisAnchor],this.camera,.85);
+      this.placeMarker(this.epiglottisMarker,point,t('epiglottis'));
     }
     if(this.wallMarker){
       const key=digestiveWallLabels[s.segment];
@@ -254,10 +256,10 @@ class ScopeView{
     return null;
   }
 
-  visibleOpening(anchors,camera){
+  projectVisibleAnchor(anchors,camera,surfaceTolerance=0){
     for(const anchor of anchors){
       const point=this.projectedAnchor.copy(anchor).project(camera);
-      if(Math.abs(point.x)>.82||Math.abs(point.y)>.84||Math.abs(point.z)>1)continue;
+      if(Math.abs(point.x)>.82||Math.abs(point.y)>(surfaceTolerance?.94:.84)||Math.abs(point.z)>1)continue;
       const direction=this.anchorDirection.subVectors(anchor,camera.position);
       const distance=direction.length();
       this.raycaster.set(camera.position,direction.normalize());
@@ -266,7 +268,8 @@ class ScopeView{
       this.rayHits.length=0;
       // From inside the lumen, the same wall rendered by the camera occludes the anchor.
       this.raycaster.intersectObject(this.lumen,false,this.rayHits);
-      if(!this.rayHits.length)return point;
+      const hit=this.rayHits[0];
+      if(surfaceTolerance?(hit&&distance-hit.distance<surfaceTolerance):!hit)return point;
     }
     return null;
   }
@@ -401,9 +404,9 @@ function initScopeOverview(view){
   const canvas=$('scopeOverview'),resetView=$('resetScopeOverview');
   const layers=$('scopeContextLayers');
   try{
-    const route=['oral','pharynx',...digestive].flatMap(id=>
-      view.curves[id].getSpacedPoints(Math.ceil(view.lengths[id])));
-    const overview=new ScopeOverview(THREE,canvas,resetView,view.lumen.geometry,route);
+    const routes=[['oral','pharynx'],...piriformIds.map(id=>[id]),[...esophagealRoute]].map(route=>route.flatMap(id=>
+      view.curves[id].getSpacedPoints(Math.ceil(view.lengths[id]))));
+    const overview=new ScopeOverview(THREE,canvas,resetView,view.lumen.geometry,routes);
     view.overview=overview;
     for(const input of layers.querySelectorAll('input')){
       if(input.checked)overview.setContextLayer(input.value,true);

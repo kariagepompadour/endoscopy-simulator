@@ -122,7 +122,7 @@ function diaphragmDome(side) {
 }
 
 export class ScopeOverview {
-  constructor(three, canvas, resetButton, geometry, route) {
+  constructor(three, canvas, resetButton, geometry, routes) {
     this.three = three;
     this.canvas = canvas;
     this.scene = new three.Scene();
@@ -147,10 +147,13 @@ export class ScopeOverview {
     }));
     const light = new three.DirectionalLight(0xd5eaff, 2.1);
     light.position.set(1, 2, 3);
-    const routeLine = new three.Line(new three.BufferGeometry().setFromPoints(route),
-      new three.LineBasicMaterial({color: 0xa7d0e1, transparent: true, opacity: .8, depthTest: false}));
-    routeLine.renderOrder = 2;
-    this.scene.add(shell, routeLine, this.scopeMarker.object, light, new three.AmbientLight(0xb7c4d9, 1.2));
+    const routeMaterial = new three.LineBasicMaterial({color: 0xa7d0e1, transparent: true, opacity: .8, depthTest: false});
+    for (const route of routes) {
+      const line = new three.Line(new three.BufferGeometry().setFromPoints(route), routeMaterial);
+      line.renderOrder = 2;
+      this.scene.add(line);
+    }
+    this.scene.add(shell, this.scopeMarker.object, light, new three.AmbientLight(0xb7c4d9, 1.2));
     this.contextLayers = createContextLayers(three);
     this.scene.add(...Object.values(this.contextLayers));
 

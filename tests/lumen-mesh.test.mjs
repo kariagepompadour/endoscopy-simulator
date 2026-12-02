@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildLumenMesh, LUMEN_GRID_STEP} from '../src/lumen-mesh.mjs';
-import {esophagealInletScale, piriformRecesses, segments} from '../src/anatomy.js';
+import {esophagealInletScale, piriformIds, segments} from '../src/anatomy.js';
 import {descendants} from '../src/learning.mjs';
 import {breathingDisplacement, breathingOpening, laryngealTissue, vocalEdgeTint} from '../src/larynx.mjs';
 
@@ -49,21 +49,21 @@ test('capsule overlap between airway and digestive routes leaves a wall', () => 
 });
 
 test('the prototype centerline graph forms one closed wall through the junctions', () => {
-  const airway = descendants(segments, 'larynx'), digestive = descendants(segments, 'esophagus');
+  const airway = descendants(segments, 'larynx');
+  const digestive = new Set([...piriformIds, ...descendants(segments, 'esophagus')]);
   const paths = Object.entries(segments).map(([id, segment]) => ({
     group: airway.has(id) ? 'airway' : digestive.has(id) ? 'digestive' : 'shared',
     points: segment.points,
     radius: segment.r,
     yScale: segment.yScale,
   }));
-  paths.push(...piriformRecesses);
   const tissue = {z:-40, sample:(x,y,z)=>laryngealTissue(x,y-3.1,-z-40)};
   assert.equal(inspect(buildLumenMesh(paths, LUMEN_GRID_STEP, tissue)), 1);
 });
 
 test('the esophageal inlet is a transverse slit that opens out down the route', () => {
   const mesh = buildLumenMesh([{
-    points: [[0, 0, -37], [0, 0, -51]], radius: 3.2, yScale: esophagealInletScale,
+    points: [[0, 0, -43], [0, 0, -57]], radius: 3.2, yScale: esophagealInletScale,
   }]);
   const widthsAt = z => {
     const widths = [0, 0];
@@ -73,8 +73,8 @@ test('the esophageal inlet is a transverse slit that opens out down the route', 
     }
     return widths;
   };
-  const [slitWidth, slitHeight] = widthsAt(-41);
-  const [tubeWidth, tubeHeight] = widthsAt(-49);
+  const [slitWidth, slitHeight] = widthsAt(-47);
+  const [tubeWidth, tubeHeight] = widthsAt(-55);
   assert.ok(slitWidth > 2.9 && slitHeight > .45 && slitHeight < 1);
   assert.ok(tubeWidth > 2.9 && tubeHeight > 2.9);
 });
@@ -87,7 +87,10 @@ test('the laryngeal folds narrow the open airway without closing the center path
   assert.ok(mesh.foldTints.some(weight => weight > .6));
   assert.ok(laryngealTissue(-2.3,0,0).folds < 0);
   assert.ok(laryngealTissue(2.3,0,0).folds < 0);
-  assert.ok(laryngealTissue(0,2.57,-2.25).hood < 0);
+  assert.ok(laryngealTissue(0,1.75,-3.29).epiglottis < 0, 'free edge projects above the inlet');
+  assert.ok(laryngealTissue(2.4,1.75,-3.29).epiglottis < 0, 'the visible edge spans the inlet');
+  assert.ok(laryngealTissue(0,5.2,-2.56).epiglottis < 0, 'leaf reaches the anterior wall');
+  assert.ok(laryngealTissue(4.5,2.95,-3.59).epiglottis > 0, 'leaf tapers at the lateral edge');
   assert.ok(laryngealTissue(.7,1.15,0).folds < 0);
   assert.ok(laryngealTissue(.7,-1.15,0).folds > 0);
   for (let i=-8;i<=8;i++){

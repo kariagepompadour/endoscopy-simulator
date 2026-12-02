@@ -180,12 +180,14 @@ class ServerTest(unittest.TestCase):
         probe = self.pair(session)
         view = f"/api/web/state?sid={session['sid']}"
         state = {"segment": "pharynx", "u": .95, "bendX": 0, "bendY": 30,
-                 "roll": 180, "depth": 40, "branchTarget": "esophagus"}
+                 "roll": 180, "depth": 40, "branchTarget": "rightPiriform"}
         self.assertEqual(self.request(view, "POST", session["pc_token"], state)[0], 200)
-        self.assertEqual(self.request(view, token=probe)[1]["branchTarget"], "esophagus")
+        self.assertEqual(self.request(view, token=probe)[1]["branchTarget"], "rightPiriform")
         self.assertEqual(self.request(view, "POST", session["pc_token"],
-                                      {**state, "branchTarget": None})[0], 200)
-        self.assertIsNone(self.request(view, token=probe)[1]["branchTarget"])
+                                      {**state, "segment": "rightPiriform", "branchTarget": None})[0], 200)
+        phone_view = self.request(view, token=probe)[1]
+        self.assertIsNone(phone_view["branchTarget"])
+        self.assertEqual(phone_view["segment"], "rightPiriform")
 
     def test_phone_steering_resume_and_desktop_takeover_are_relayed(self):
         session = self.create()

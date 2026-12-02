@@ -113,7 +113,8 @@
         </div>
         <figcaption>
           <p data-i18n="helpPhonePair">PCの「スマホ接続」からQRコードを読み取り、6桁の番号を照合してPCで承認します。スマホで「姿勢センサーを開始」し、「基準姿勢をリセット」を押します。</p>
-          <p data-i18n="helpPhoneMotion">左右・前後に傾けて先端を曲げ、ひねって軸回転します。挿入・抜去はPC側で操作します。</p>
+          <p data-i18n="helpPhoneMotion">左右・前後に傾けて先端を曲げ、ひねって軸回転します。</p>
+          <p data-i18n="phoneSwipeHelp">スマホの内視鏡映像を上にスワイプで挿入、下にスワイプで抜去します。</p>
         </figcaption>
       </figure>
     </div>
@@ -139,7 +140,7 @@
   </dialog>
   <section id="phonePanel" hidden>
     <div class="phone-head"><b data-i18n="phoneTitle"></b><span id="phoneStatus"></span></div>
-    <div class="phone-video"><canvas id="phoneScope"></canvas><div class="scope-vignette"></div><div id="phoneScopeLabels" class="scope-labels" hidden></div></div>
+    <div id="phoneVideo" class="phone-video"><canvas id="phoneScope"></canvas><div class="scope-vignette"></div><div id="phoneScopeLabels" class="scope-labels" hidden></div></div>
     <div class="phone-anatomy">
       <b id="phoneLocation"></b>
       <div id="phoneBranch" hidden></div>

@@ -20,6 +20,7 @@ import secrets
 import ssl
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -30,6 +31,7 @@ AIRWAY_ASSETS = {
 }
 SESSION_TTL, UNPAIRED_TTL, CLAIM_TTL = 3600, 180, 90
 SENSOR_TTL, STATE_TTL = 1.5, 2
+PHONE_DRAG_TTL = .45
 MAX_BODY, MAX_SESSIONS, MAX_PER_CLIENT, MAX_PER_MINUTE = 4096, 200, 20, 30
 sessions: dict[str, dict] = {}
 creation_times: list[float] = []
@@ -201,11 +203,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not item:
                 return self.json(403, {"error": "Invalid session"})
             if parsed.path == "/api/web/sensor":
-                fresh = item["sensor_at"] is not None and time.monotonic() - item["sensor_at"] <= SENSOR_TTL
+                now = time.monotonic()
+                fresh = item["sensor_at"] is not None and now - item["sensor_at"] <= SENSOR_TTL
                 result = dict(item["sensor"]) if fresh else {}
                 result["paired"] = item["paired"]
                 result["sensor_active"] = fresh
                 result["zero_seq"] = item["zero_seq"]
+                if item["phone_drags"]:
+                    result["phoneDrags"] = [
+                        packet for received_at, packet in item["phone_drags"]
+                        if now - received_at <= PHONE_DRAG_TTL
+                    ]
                 claim = item.get("claim")
                 if claim and claim["status"] == "pending" and time.monotonic() - claim["created"] <= CLAIM_TTL:
                     result["pairing"] = {"claim_id": claim["id"], "code": claim["code"]}
@@ -233,6 +241,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 sessions[sid] = {"pc_token": pc, "pair_token": pair, "probe_token": None,
                                  "created": now, "seen": now, "client": client, "paired": False,
                                  "claim": None, "sensor": {}, "sensor_at": None, "sensor_seq": 0,
+                                 "phone_drags": deque(maxlen=16), "drag_seq": 0, "client_drag_seq": 0,
                                  "client_seq": -1, "zero_seq": 0, "state": {}, "state_at": None}
                 creation_times.append(now)
             return self.json(201, {"sid": sid, "pc_token": pc, "pair_token": pair})
@@ -258,7 +267,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         raise ValueError("Invalid pairing action")
                     if action == "reset":
                         item.update(paired=False, probe_token=None, claim=None, sensor={}, sensor_at=None,
-                                    client_seq=-1, created=time.monotonic())
+                                    client_seq=-1, client_drag_seq=0, created=time.monotonic())
+                        item["phone_drags"].clear()
                         item["pair_token"] = secrets.token_urlsafe(32)
                         return self.json(200, {"status": "reset", "pair_token": item["pair_token"]})
                     if (not claim or claim["status"] != "pending" or data.get("claim_id") != claim["id"]
@@ -292,6 +302,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     item["sensor_seq"] += 1
                     item["sensor"] = {"seq": item["sensor_seq"], **{k: data[k] for k in ("yaw", "pitch", "roll")}}
                     return self.json(200, {"ok": True, "zero_seq": item["zero_seq"]})
+                if parsed.path == "/api/web/drag":
+                    data, item = self.body(), self.authenticated(query, "probe")
+                    if not item:
+                        return self.json(403, {"error": "Invalid session"})
+                    epoch, seq, amounts = data.get("epoch"), data.get("seq"), data.get("amounts")
+                    if (type(epoch) is not int or epoch < 1 or type(seq) is not int or seq < 1
+                            or not isinstance(amounts, list) or not 1 <= len(amounts) <= 8
+                            or not all(type(amount) in (int, float) and 0 < abs(amount) <= 64 for amount in amounts)):
+                        raise ValueError("Invalid phone drag")
+                    now = time.monotonic()
+                    if (item["state"].get("phoneDragEpoch") != epoch or now - item["state_at"] > STATE_TTL
+                            or seq <= item["client_drag_seq"]):
+                        return self.json(200, {"ok": True})
+                    item["client_drag_seq"] = seq
+                    item["drag_seq"] += 1
+                    item["phone_drags"].append((now, {"seq": item["drag_seq"], "epoch": epoch, "amounts": amounts}))
+                    return self.json(200, {"ok": True})
                 if parsed.path == "/api/web/state":
                     data, item = self.body(), self.authenticated(query, "pc")
                     if not item:
@@ -301,8 +328,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     breathing_ms = data.get("breathingMs", 0)
                     if not finite(breathing_ms) or breathing_ms < 0:
                         raise ValueError("Invalid breathing state")
+                    drag_epoch = data.get("phoneDragEpoch", 0)
+                    if type(drag_epoch) is not int or not 0 <= drag_epoch <= 2**53 - 1:
+                        raise ValueError("Invalid phone drag epoch")
+                    if drag_epoch != item["state"].get("phoneDragEpoch", 0):
+                        item["phone_drags"].clear()
                     item["state"] = {k: data[k] for k in ("segment", "u", "bendX", "bendY", "roll", "depth")}
                     item["state"]["breathingMs"] = breathing_ms
+                    item["state"]["phoneDragEpoch"] = drag_epoch
                     item["state_at"] = time.monotonic()
                     return self.json(200, {"ok": True})
         except (ValueError, json.JSONDecodeError) as exc:

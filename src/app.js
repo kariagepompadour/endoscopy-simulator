@@ -5,6 +5,7 @@ import {descendants,entryWarning,recordProgress,startAttempt,targets} from './le
 import {initialPosition,moveAlongRoute,selectBranch} from './navigation.mjs';
 import {buildLumenMesh} from './lumen-mesh.mjs';
 import {deviceRotation,relativePhonePose} from './phone-orientation.mjs';
+import {bindPhoneDrag} from './phone-drag.mjs';
 import {breathingDisplacement,breathingOpening,laryngealTissue,vestibularEdgeTint,vocalEdgeTint} from './larynx.mjs';
 import {addMucosalTexture,buildMucosaCoordinates} from './mucosa.mjs';
 import {ScopeOverview} from './scope-overview.mjs';
@@ -16,8 +17,10 @@ const digestiveWallLabels={esophagus:'esophagealWall',stomach:'gastricWall',duod
 const digestiveWallProbes=[[.42,-.30],[-.42,-.30],[.25,.48]];
 const state={...initialPosition(),bendX:0,bendY:0,roll:0,observedG:new Set(),observedA:new Set(),guide:true,mode:'explore',attempt:startAttempt(targets[0])};
 const keyStep=0.8, dragScale=0.045, scrollScale=0.024, holdSpeed=16;
+const phoneDragLifetime=450, maxPhoneDragAmount=64, maxPhoneDragBatch=8;
 let segmentLengths;
 let relay=null,lastFrame=performance.now(),fpsSmooth=60,advanceHeld=0,dragY=null;
+let phoneDragEpoch=1;
 const breathingStart=performance.now();
 
 class ScopeView{
@@ -272,7 +275,7 @@ function populateLists(){
   renderAirwayList();
 }
 function renderAirwayList(){if(!$('airwayList'))return;$('airwayList').innerHTML='';for(const id of state.observedA){const li=document.createElement('li');li.className='done';li.textContent=label(id);$('airwayList').append(li)}}
-function reset(){Object.assign(state,initialPosition(),{bendX:0,bendY:0,roll:0,attempt:startAttempt(state.attempt.target)});state.observedG.clear();state.observedA.clear();advanceHeld=0;dragY=null;['steerX','steerY','axisRoll'].forEach(id=>$(id).value=0);renderAirwayList();updateUI();notifyState(true)}
+function reset(){Object.assign(state,initialPosition(),{bendX:0,bendY:0,roll:0,attempt:startAttempt(state.attempt.target)});state.observedG.clear();state.observedA.clear();advanceHeld=0;dragY=null;phoneDragEpoch++;['steerX','steerY','axisRoll'].forEach(id=>$(id).value=0);renderAirwayList();updateUI();notifyState(true)}
 function bindControls(){
   $('language').onclick=()=>setLanguage(lang==='en'?'ja':'en');window.addEventListener('languagechange',()=>{populateLists();updateUI()});$('reset').onclick=reset;
   for(const [id,key] of [['steerX','bendX'],['steerY','bendY'],['axisRoll','roll']])$(id).oninput=e=>{state[key]=+e.target.value;updateUI()};
@@ -318,11 +321,11 @@ function initScopeOverview(view){
   }
 }
 
-async function api(path,{token,...options}={}){
+async function api(path,{token,timeout=2500,...options}={}){
   const headers={...options.headers};
   if(token)headers['X-Simulator-Token']=token;
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),2500);
+  const timer=setTimeout(()=>controller.abort(),timeout);
   try{
     const response=await fetch(`/api/web/${path}`,{...options,headers,cache:'no-store',signal:controller.signal});
     if(!response.ok)throw Object.assign(new Error('Relay request failed'),{status:response.status});
@@ -383,17 +386,28 @@ function updatePairQR(){
 }
 
 async function pollSensor(current){
+  notifyState();
   try{
+    const requestedAt=performance.now();
     const d=await api(`sensor?sid=${encodeURIComponent(current.sid)}`,{token:current.pc_token});
+    if(relay!==current)return false;
     $('approval').hidden=!d.pairing;
     current.claim=d.pairing?.claim_id;
     if(d.pairing)$('approvalCode').textContent=d.pairing.code;
     status('connection',d.sensor_active?'connected':d.paired?'motionWaiting':'pcOnly');
-    if(!d.sensor_active||d.seq===current.appliedSeq||current.zeroPending||d.zero_seq<(current.zeroSeq||0))return;
-    current.appliedSeq=d.seq;
-    state.bendX=Math.max(-60,Math.min(60,d.roll));state.bendY=Math.max(-60,Math.min(60,d.pitch));state.roll=d.yaw;
-    ['steerX','steerY','axisRoll'].forEach((id,i)=>$(id).value=[state.bendX,state.bendY,state.roll][i]);
-    updateUI();
+    if(d.sensor_active&&d.seq!==current.appliedSeq&&!current.zeroPending&&d.zero_seq>=(current.zeroSeq||0)){
+      current.appliedSeq=d.seq;
+      state.bendX=Math.max(-60,Math.min(60,d.roll));state.bendY=Math.max(-60,Math.min(60,d.pitch));state.roll=d.yaw;
+      ['steerX','steerY','axisRoll'].forEach((id,i)=>$(id).value=[state.bendX,state.bendY,state.roll][i]);
+      updateUI();
+    }
+    if(d.paired&&performance.now()-requestedAt<=phoneDragLifetime){
+      for(const packet of d.phoneDrags||[]){
+        if(packet.epoch!==phoneDragEpoch||packet.seq<=(current.appliedDragSeq||0))continue;
+        current.appliedDragSeq=packet.seq;
+        for(const amount of packet.amounts)move(amount);
+      }
+    }
   }catch(error){
     status('connection','pcOnly');
     $('approval').hidden=true;
@@ -409,6 +423,7 @@ async function pollSensor(current){
 async function pairDecision(action){
   const current=relay;
   if(!current)return;
+  if(action==='reset')phoneDragEpoch++;
   try{
     const d=await api(`pairing?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,claim_id:current.claim})});
     if(relay!==current)return;
@@ -427,7 +442,7 @@ async function notifyState(force=false){
   const {segment,u,bendX,bendY,roll,depth}=state;
   try{
     const breathingMs=now-breathingStart;
-    await api(`state?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token,headers:{'Content-Type':'application/json'},body:JSON.stringify({segment,u,bendX,bendY,roll,depth,breathingMs})});
+    await api(`state?sid=${encodeURIComponent(current.sid)}`,{method:'POST',token:current.pc_token,headers:{'Content-Type':'application/json'},body:JSON.stringify({segment,u,bendX,bendY,roll,depth,breathingMs,phoneDragEpoch})});
   }catch{}finally{current.sending=false}
 }
 
@@ -448,6 +463,28 @@ async function phoneMode(){
   const view=new ScopeView($('phoneScope')),params=new URLSearchParams(location.search);
   const sid=encodeURIComponent(params.get('sid')||''),pairToken=new URLSearchParams(location.hash.slice(1)).get('token');
   let probeToken=null,seq=0,zeroSeq=0,sample=null,neutral=null;
+  let dragEpoch=0,dragSeq=0,queuedAt=0;
+  const dragAmounts=[];
+  const enableDrag=bindPhoneDrag($('phoneVideo'),pixels=>{
+    const now=performance.now(),amount=pixels*dragScale;
+    if(now-queuedAt>phoneDragLifetime)dragAmounts.length=0;
+    const previous=dragAmounts.at(-1);
+    if(!dragAmounts.length)queuedAt=now;
+    if(Math.sign(previous)===Math.sign(amount)){
+      dragAmounts[dragAmounts.length-1]=Math.max(-maxPhoneDragAmount,Math.min(maxPhoneDragAmount,previous+amount));
+    }else if(dragAmounts.length<maxPhoneDragBatch){
+      dragAmounts.push(Math.max(-maxPhoneDragAmount,Math.min(maxPhoneDragAmount,amount)));
+    }
+  });
+  function setDragEpoch(epoch){
+    if(epoch===dragEpoch)return;
+    dragEpoch=epoch;
+    dragAmounts.length=0;
+    enableDrag(Boolean(epoch));
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)setDragEpoch(0);
+  });
   let phoneBreathingStart=breathingStart;
   const updatePhoneLabels=()=>updateAnatomyLabels('phoneAnatomyNames','phoneLocation','phoneBranch');
   bindAnatomyToggle('phoneAnatomyNames',updatePhoneLabels);
@@ -480,6 +517,7 @@ async function phoneMode(){
   };
 
   function connectionError(error){
+    setDragEpoch(0);
     if(error.status===403){
       probeToken=null;
       status('phoneStatus','rescan');
@@ -492,12 +530,24 @@ async function phoneMode(){
     if(!probeToken)return false;
     try{
       const d=await api(`state?sid=${sid}`,{token:probeToken});
+      setDragEpoch(!document.hidden&&d.state_active?d.phoneDragEpoch||0:0);
       if(d.state_active&&segments[d.segment]){
         Object.assign(state,d);
         if(Number.isFinite(d.breathingMs))phoneBreathingStart=performance.now()-d.breathingMs;
         updatePhoneLabels();
       }
       status('phoneStatus',d.state_active?'mirrorLive':'mirrorWaiting');
+    }catch(error){return connectionError(error)}
+  }
+
+  async function sendDrag(){
+    if(!probeToken)return false;
+    if(!dragEpoch||!dragAmounts.length)return;
+    const amounts=dragAmounts.splice(0);
+    if(performance.now()-queuedAt>phoneDragLifetime)return;
+    const payload={epoch:dragEpoch,seq:++dragSeq,amounts};
+    try{
+      await api(`drag?sid=${sid}`,{method:'POST',token:probeToken,timeout:phoneDragLifetime,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     }catch(error){return connectionError(error)}
   }
 
@@ -528,6 +578,7 @@ async function phoneMode(){
           probeToken=approval.probe_token;
           poll(receiveView,100);
           poll(sendMotion,60);
+          poll(sendDrag,50);
           return false;
         }
         $('phoneStatus').textContent=`${t('waitingApproval')} · ${claim.code}`;
@@ -539,5 +590,5 @@ async function phoneMode(){
 
 if(isPhone){phoneMode()}else{
   const view=new ScopeView($('scope'));segmentLengths=view.lengths;populateLists();bindControls();initScopeOverview(view);initPairing();updateUI();
-  (function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(advanceHeld)move(advanceHeld*dt*holdSpeed);view.render(state,now-breathingStart);notifyState();fpsSmooth=fpsSmooth*.94+(1/Math.max(dt,.001))*.06;$('fps').textContent=`${Math.round(fpsSmooth)} fps`;requestAnimationFrame(frame)})(performance.now());
+  (function frame(now){const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(advanceHeld)move(advanceHeld*dt*holdSpeed);view.render(state,now-breathingStart);fpsSmooth=fpsSmooth*.94+(1/Math.max(dt,.001))*.06;$('fps').textContent=`${Math.round(fpsSmooth)} fps`;requestAnimationFrame(frame)})(performance.now());
 }

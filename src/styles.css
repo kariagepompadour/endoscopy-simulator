@@ -15,6 +15,7 @@
 .opening-label span{position:absolute;left:9px;top:0;transform:translateY(-50%);white-space:nowrap;padding:4px 7px;border-radius:5px;background:#07101ade;border:1px solid #4bd5e799}
 .opening-label.label-left span{left:auto;right:9px}
 .phone-video .opening-label{font-size:11px}
+.phone-video[data-drag-enabled]{touch-action:pan-x pinch-zoom;user-select:none;cursor:ns-resize}
 @media(min-width:981px){
   .viewport-shell{align-self:start;height:clamp(360px,calc(100vh - 96px),900px);min-height:0}
 }

@@ -28,6 +28,9 @@ Fresh data resumes within the current pairing. If the phone asks for a new
 QR code, reopen the pairing dialog and use **Disconnect phone and create a
 new QR code** when that button is shown.
 
+After pairing, swipe up on the phone's scope view to advance and down to
+withdraw. Stop moving your finger to hold position.
+
 On a wide PC screen, the controls are to the left of the view. On narrow
 screens, the view comes first and the controls follow below it.
 The **Overview** panel shows the synthetic model alongside the endoscope.

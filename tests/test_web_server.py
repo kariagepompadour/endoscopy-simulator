@@ -198,6 +198,47 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.request(sensor, "POST", replacement, {**pose, "seq": 0, "zero_seq": 1})[0], 200)
         self.assertTrue(self.request(sensor, token=pc)[1]["sensor_active"])
 
+    def test_phone_drags_require_a_live_view_and_preserve_order(self):
+        session = self.create()
+        probe = self.pair(session)
+        sid, pc = session["sid"], session["pc_token"]
+        drag = f"/api/web/drag?sid={sid}"
+        view = f"/api/web/state?sid={sid}"
+        sensor = f"/api/web/sensor?sid={sid}"
+        state = {"segment": "oral", "u": 0, "bendX": 0, "bendY": 0, "roll": 0, "depth": 0}
+        first = {"epoch": 1, "seq": 1, "amounts": [2, -.5]}
+
+        self.request(view, "POST", pc, state)
+        self.assertEqual(self.request(view, token=probe)[1]["phoneDragEpoch"], 0)
+        self.request(drag, "POST", probe, first)
+        self.assertFalse(self.request(sensor, token=pc)[1].get("phoneDrags"))
+
+        self.request(view, "POST", pc, {**state, "phoneDragEpoch": 1})
+        self.assertEqual(self.request(view, token=probe)[1]["phoneDragEpoch"], 1)
+        self.assertEqual(self.request(drag, "POST", pc, first)[0], 403)
+        self.assertEqual(self.request(drag, "POST", probe, {**first, "amounts": [65]})[0], 400)
+        self.request(drag, "POST", probe, first)
+        self.request(drag, "POST", probe, first)
+        self.request(drag, "POST", probe, {**first, "seq": 2, "amounts": [-1.5]})
+        read = self.request(sensor, token=pc)[1]
+        self.assertFalse(read["sensor_active"])
+        self.assertEqual(read["phoneDrags"], [
+            {"epoch": 1, "seq": 1, "amounts": [2, -.5]},
+            {"epoch": 1, "seq": 2, "amounts": [-1.5]},
+        ])
+        with web_server.lock:
+            drags = web_server.sessions[sid]["phone_drags"]
+            for index, (stamp, packet) in enumerate(drags):
+                drags[index] = (stamp - web_server.PHONE_DRAG_TTL - 1, packet)
+        self.assertFalse(self.request(sensor, token=pc)[1].get("phoneDrags"))
+
+        self.request(view, "POST", pc, {**state, "phoneDragEpoch": 2})
+        self.request(drag, "POST", probe, {**first, "seq": 3})
+        self.assertFalse(self.request(sensor, token=pc)[1].get("phoneDrags"))
+        self.request(drag, "POST", probe, {**first, "epoch": 2, "seq": 3})
+        self.request(view, "POST", pc, state)
+        self.assertFalse(self.request(sensor, token=pc)[1].get("phoneDrags"))
+
     def test_expired_invitation_cannot_be_kept_alive_by_polling(self):
         session = self.create()
         sid = session["sid"]

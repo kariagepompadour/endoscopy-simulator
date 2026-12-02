@@ -219,6 +219,25 @@ class ScopeView{
       this.placeMarker(this.wallMarker,exitVisible?null:this.visibleDigestiveWall(r),
         key?t(key):label(s.segment));
     }
+    this.hideOverlappingLabels();
+  }
+
+  // On narrow views, keep the higher-priority label where two would overlap
+  // each other, the status panels or the branch prompt.
+  hideOverlappingLabels(){
+    const taken=[...this.canvas.parentElement.querySelectorAll('.hud,.branch,.warning')]
+      .filter(element=>!element.hidden).map(element=>element.getBoundingClientRect());
+    const entries=[...this.markers,...(this.wallMarker?[this.wallMarker]:[]),...this.landmarks];
+    for(const {marker,name} of entries){
+      if(marker.hidden)continue;
+      const box=name.getBoundingClientRect();
+      if(taken.some(other=>box.left<other.right+3&&box.right>other.left-3&&
+        box.top<other.bottom+3&&box.bottom>other.top-3)){
+        marker.hidden=true;
+        continue;
+      }
+      taken.push(box);
+    }
   }
 
   createMarker(id,kind='opening'){

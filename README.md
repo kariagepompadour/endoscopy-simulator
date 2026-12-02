@@ -26,6 +26,7 @@ from the QR dialog; the PC must approve the matching six-digit code.
 
 - continuous procedural upper-GI/airway tree with self-directed branching;
 - Three.js wide-angle view, tip light, distance attenuation and wet material;
+- the hypopharynx and larynx as one continuous mucosal surface on a finer grid: a thin epiglottis, an inverted-V glottis with true and false folds, one pair of arytenoids, blind piriform recesses and a closed esophageal inlet;
 - simultaneous overview showing the scope tip and viewing direction;
 - CT airway mode with built-in AeroPath case 4 and a synchronized overview;
 - centerline-constrained movement that prevents wall penetration in this prototype;

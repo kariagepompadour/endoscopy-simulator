@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {piriformRecesses, segments} from '../src/anatomy.js';
+import {segments} from '../src/anatomy.js';
+import {landmarks} from '../src/laryngopharynx.mjs';
 import {descendants, entryWarning, recordProgress, startAttempt, targets} from '../src/learning.mjs';
 
 const airway = descendants(segments, 'larynx');
@@ -13,7 +14,7 @@ test('each training target is reachable in the intended route', () => {
   assert.equal([...airway].some(id => digestive.has(id)), false);
   assert.deepEqual(segments.pharynx.next, ['larynx', 'hypopharynx']);
   assert.deepEqual(segments.hypopharynx.next, ['esophagus']);
-  for (const {id} of piriformRecesses) {
+  for (const id of Object.keys(landmarks)) {
     assert.equal(Object.hasOwn(segments, id), false);
   }
 });

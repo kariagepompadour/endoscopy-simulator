@@ -1,12 +1,13 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {segments,gastric22,gastricRegion,piriformRecesses} from './anatomy.js';
+import {segments,gastric22,gastricRegion} from './anatomy.js';
 import {lang,t,setLanguage} from './i18n.js';
 import {descendants,entryWarning,recordProgress,startAttempt,targets} from './learning.mjs';
 import {initialPosition,moveAlongRoute,selectBranch,wrapRoll} from './navigation.mjs';
 import {buildLumenMesh} from './lumen-mesh.mjs';
 import {canApplyPhonePose,deviceRotation,relativePhonePose} from './phone-orientation.mjs';
 import {bindPhoneDrag} from './phone-drag.mjs';
-import {breathingDisplacement,breathingOpening,epiglottisProfile,laryngealTissue,vestibularEdgeTint,vocalEdgeTint} from './larynx.mjs';
+import {LARYNX_OFFSET,blendRegion,breathingOffsetX,extractSurface,landmarks,mergeRegion,regionBounds,regionField,regionWeights,sampleField,worldPoint} from './laryngopharynx.mjs';
+import {breathingOpening} from './breathing.mjs';
 import {addMucosalTexture,buildMucosaCoordinates} from './mucosa.mjs';
 import {ScopeOverview} from './scope-overview.mjs';
 
@@ -52,48 +53,40 @@ class ScopeView{
       const group=airway.has(id)?'airway':digestive.has(id)?'digestive':'shared';
       paths.push({id,points:curve.getSpacedPoints(Math.ceil(this.lengths[id])).map(point=>point.toArray()),radius:s.r,yScale:s.yScale,group});
     }
-    paths.push(...piriformRecesses);
-    const larynx=this.curves.larynx;
-    const foldDepth=7.3/this.lengths.larynx;
-    const origin=larynx.getPointAt(foldDepth);
-    this.foldOrigin=origin;
-    const forward=larynx.getTangentAt(foldDepth).normalize();
-    const right=forward.clone().cross(new THREE.Vector3(0,1,0)).normalize();
-    const anterior=right.clone().cross(forward);
-    this.epiglottisAnchor=origin.clone().addScaledVector(anterior,.88).addScaledVector(forward,-3.55);
-    const delta=new THREE.Vector3();
-    const tissue={
-      z:origin.z,
-      sample(x,y,z){
-        delta.set(x,y,z).sub(origin);
-        return laryngealTissue(delta.dot(right),delta.dot(anterior),delta.dot(forward));
-      },
-    };
-    const {vertices,normals,foldTints,indices}=buildLumenMesh(paths,undefined,tissue);
+    // The hypopharynx and larynx come from a finer, continuous model.
+    const bounds=regionBounds();
+    const coarse=buildLumenMesh(paths,undefined,{bounds,blend:blendRegion});
+    const fine=extractSurface(sampleField(regionField(coarse.sampleCoarse),bounds,.13));
+    const {vertices,normals,indices}=mergeRegion(coarse,fine);
+    this.foldOrigin=new THREE.Vector3(...worldPoint([0,0,0]));
+    this.landmarkAnchors=Object.fromEntries(Object.entries(landmarks).map(([id,{points,surface}])=>[id,
+      {anchors:points.map(point=>new THREE.Vector3(...worldPoint(point))),surfaceTolerance:surface?.85:0}]));
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3));
     const colors=new Float32Array(vertices.length);
     const breathingOffsets=new Float32Array(vertices.length);
     const textureWeights=new Float32Array(vertices.length/3);
-    const mucosa=new THREE.Color(0xb44149), laryngealMucosa=new THREE.Color(0xbe6865);
-    const vestibularMucosa=new THREE.Color(0xc96c6a), fold=new THREE.Color(0xffe6dd);
-    const epiglotticMucosa=new THREE.Color(0xd67c75);
+    const mucosa=new THREE.Color(0xb44149), laryngealMucosa=new THREE.Color(0xc4615f);
+    const vestibularMucosa=new THREE.Color(0xc0504f), fold=new THREE.Color(0xf3e4d8);
+    const epiglotticMucosa=new THREE.Color(0xcf776c), epiglotticMargin=new THREE.Color(0xdf9e8f);
+    const arytenoidMucosa=new THREE.Color(0xd07a73);
     const color=new THREE.Color();
-    const vertex=new THREE.Vector3();
+    const [regionMin,regionMax]=[bounds.min,bounds.max];
     for(let i=0;i<textureWeights.length;i++){
       const offset=i*3;
-      delta.fromArray(vertices,offset).sub(origin);
-      const x=delta.dot(right), front=delta.dot(anterior), along=delta.dot(forward);
-      const envelope=Math.exp(-((along/6)**4)-((front/4.4)**4)-((x/4.2)**4));
-      textureWeights[i]=envelope;
-      const tint=.95*foldTints[i]*vocalEdgeTint(x,front,along);
-      const epiglotticTint=.64*(1-THREE.MathUtils.smoothstep(Math.abs(epiglottisProfile(x,front,along)),.12,.42));
-      color.copy(mucosa).lerp(laryngealMucosa,.85*envelope)
-        .lerp(vestibularMucosa,.60*vestibularEdgeTint(x,front,along))
-        .lerp(epiglotticMucosa,epiglotticTint)
-        .lerp(fold,tint).toArray(colors,offset);
-      vertex.copy(right).multiplyScalar(breathingDisplacement(x,front,along)).toArray(breathingOffsets,offset);
+      color.copy(mucosa);
+      if([0,1,2].every(axis=>vertices[offset+axis]>regionMin[axis]&&vertices[offset+axis]<regionMax[axis])){
+        const [x,y,z]=[0,1,2].map(axis=>vertices[offset+axis]-LARYNX_OFFSET[axis]);
+        const w=regionWeights(x,y,z);
+        textureWeights[i]=Math.exp(-((z/6)**4)-((y/4.4)**4)-((x/4.2)**4));
+        color.lerp(laryngealMucosa,.8*w.larynx).lerp(arytenoidMucosa,.55*w.arytenoid)
+          .lerp(vestibularMucosa,.5*w.falseFold).lerp(epiglotticMucosa,.75*w.epiglottis)
+          .lerp(epiglotticMargin,.6*w.freeMargin).lerp(fold,.92*w.vocalFold)
+          .multiplyScalar(1-.8*w.cavity);
+        breathingOffsets[offset]=breathingOffsetX(x,y,z);
+      }
+      color.toArray(colors,offset);
     }
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
     geometry.setAttribute('larynxTextureWeight',new THREE.BufferAttribute(textureWeights,1));
@@ -200,9 +193,8 @@ class ScopeView{
       this.openingLabels.replaceChildren();
       this.markers=next.filter(id=>id!=='hypopharynx').map(id=>({...this.createMarker(id),id}));
       this.landmarks=s.segment==='pharynx'?[
-        {...this.createMarker('epiglottis','landmark'),id:'epiglottis',anchors:[this.epiglottisAnchor],surfaceTolerance:.85},
-        ...piriformRecesses.map(({id,points})=>({...this.createMarker(id,'landmark'),id,
-          anchors:[new THREE.Vector3(...points[1]),new THREE.Vector3(...points[0])]})),
+        ...Object.entries(this.landmarkAnchors).map(([id,anchors])=>({
+          ...this.createMarker(id,'landmark'),id,...anchors})),
       ]:[];
       this.wallMarker=inDigestiveRoute&&s.segment!=='hypopharynx'?this.createMarker(s.segment,'current'):null;
     }
@@ -216,8 +208,10 @@ class ScopeView{
       this.placeMarker(entry,position,title);
       exitVisible ||= Boolean(position);
     }
+    // Name the laryngopharyngeal landmarks once they are large enough to tell apart.
+    const nearLarynx=this.camera.position.distanceTo(this.foldOrigin)<14;
     for(const entry of this.landmarks){
-      const point=this.projectVisibleAnchor(entry.anchors,this.camera,entry.surfaceTolerance);
+      const point=nearLarynx?this.projectVisibleAnchor(entry.anchors,this.camera,entry.surfaceTolerance):null;
       this.placeMarker(entry,point,t(entry.id));
     }
     if(this.wallMarker){

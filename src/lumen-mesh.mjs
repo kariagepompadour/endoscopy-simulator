@@ -4,7 +4,10 @@ const tetrahedra = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7],
 const partitionThickness = .975;
 export const LUMEN_GRID_STEP = .52;
 
-export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
+// region (optional): {bounds: {min, max}, blend(x, y, z, coarse)} replaces the
+// synthetic field inside a box. The mesh then also offers sampleCoarse(), the
+// synthetic field before replacement, for building a finer wall in that box.
+export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, region) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   const fieldLimit = Math.max(3 * step, partitionThickness + step);
   const padding = fieldLimit + step;
@@ -69,30 +72,40 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
     joined[id] = Math.min(joined[id], air, gi);
   }
 
-  if (tissue) {
-    for (let z = 1; z < nz - 1; z++) {
-      const pz = min[2] + z*step;
-      if (Math.abs(pz - tissue.z) > 9) continue;
-      for (let y = 1; y < ny - 1; y++) {
-        const py = min[1] + y*step;
-        for (let x = 1; x < nx - 1; x++) {
-          const id = gridIndex(x,y,z);
-          if (joined[id] > step) continue;
-          const {folds,vestibular,epiglottis,rim,posteriorMounds,posteriorRim} = tissue.sample(min[0]+x*step,py,pz);
-          joined[id] = Math.max(joined[id], -Math.min(folds,vestibular,epiglottis,rim,posteriorMounds,posteriorRim));
-        }
-      }
+  let sampleCoarse = null;
+  const cell = region && region.bounds.min.map((v, axis) => [
+    Math.max(0, Math.floor((v - min[axis]) / step) - 1),
+    Math.min([nx, ny, nz][axis] - 1, Math.ceil((region.bounds.max[axis] - min[axis]) / step) + 1)]);
+  const inRegion = (x, y, z) => cell && x >= cell[0][0] && x <= cell[0][1] &&
+    y >= cell[1][0] && y <= cell[1][1] && z >= cell[2][0] && z <= cell[2][1];
+  if (region) {
+    const [[x0, x1], [y0, y1], [z0, z1]] = cell;
+    const bx = x1 - x0 + 1, by = y1 - y0 + 1, bz = z1 - z0 + 1;
+    const raw = new Float32Array(bx * by * bz);
+    for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const id = gridIndex(x, y, z);
+      raw[(x - x0) + bx * ((y - y0) + by * (z - z0))] = joined[id];
+      joined[id] = region.blend(min[0] + x * step, min[1] + y * step, min[2] + z * step, joined[id]);
     }
+    sampleCoarse = (px, py, pz) => {
+      const g = [px, py, pz].map((v, axis) => (v - min[axis]) / step - [x0, y0, z0][axis]);
+      const i = g.map((v, axis) => Math.max(0, Math.min([bx, by, bz][axis] - 2, Math.floor(v))));
+      const t = g.map((v, axis) => Math.max(0, Math.min(1, v - i[axis])));
+      const at = (dx, dy, dz) => raw[(i[0] + dx) + bx * ((i[1] + dy) + by * (i[2] + dz))];
+      const lerp = (a, b, s) => a + (b - a) * s;
+      return lerp(
+        lerp(lerp(at(0, 0, 0), at(1, 0, 0), t[0]), lerp(at(0, 1, 0), at(1, 1, 0), t[0]), t[1]),
+        lerp(lerp(at(0, 0, 1), at(1, 0, 1), t[0]), lerp(at(0, 1, 1), at(1, 1, 1), t[0]), t[1]), t[2]);
+    };
   }
 
   const localOffsets = [-plane, 0, plane].flatMap(z =>
     [-nx, 0, nx].flatMap(y => [-1, 0, 1].map(x => x + y + z))).filter(Boolean);
   // Smooth the level set near the wall before extracting it. Preserve the
-  // inside/outside classification, except for isolated samples where the
-  // laryngeal tissue meets the lumen wall.
+  // inside/outside classification, except for isolated samples inside the
+  // replaced region, where the coarse grid cannot resolve fine tissue.
   const field = joined.slice();
   for (let z = 1; z < nz - 1; z++) {
-    const nearLarynx = tissue && Math.abs(min[2]+z*step-tissue.z) < 9;
     for (let y = 1; y < ny - 1; y++) {
       for (let x = 1; x < nx - 1; x++) {
         const id = gridIndex(x,y,z);
@@ -100,7 +113,7 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
         const neighbors = joined[id-1]+joined[id+1]+joined[id-nx]+joined[id+nx]+joined[id-plane]+joined[id+plane];
         const smoothed = .57*joined[id] + .43*neighbors/6;
         const inside = joined[id] < 0;
-        if (nearLarynx && localOffsets.every(offset => (joined[id+offset] < 0) !== inside)) {
+        if (inRegion(x, y, z) && localOffsets.every(offset => (joined[id+offset] < 0) !== inside)) {
           field[id] = neighbors/6;
         } else {
           field[id] = (smoothed < 0) === inside ? smoothed : joined[id]*.5;
@@ -109,7 +122,7 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
     }
   }
 
-  const vertices = [], normals = [], foldTints = [], indices = [], edges = new Map();
+  const vertices = [], normals = [], indices = [], edges = new Map();
   const corners = [0, 1, nx, nx + 1, plane, plane + 1, plane + nx, plane + nx + 1];
   const position = id => [min[0] + id % nx * step, min[1] + Math.floor(id / nx) % ny * step,
     min[2] + Math.floor(id / plane) * step];
@@ -128,10 +141,6 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
     ));
     const length = Math.hypot(...gradient);
     normals.push(...gradient.map(g=>g/(length || 1)));
-    if (tissue) {
-      const folds = Math.abs(v[2]-tissue.z) < 9 ? tissue.sample(...v).folds : Infinity;
-      foldTints.push(Math.max(0,1-Math.abs(folds)/.55));
-    }
     edges.set(key, index);
     return index;
   }
@@ -173,5 +182,5 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
     }
   }
   return {vertices: new Float32Array(vertices), normals: new Float32Array(normals),
-    foldTints: new Float32Array(foldTints), indices: new Uint32Array(indices)};
+    indices: new Uint32Array(indices), sampleCoarse};
 }

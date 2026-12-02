@@ -6,37 +6,28 @@ const smooth = value => {
 };
 
 export function esophagealInletScale(z){
- // A short transverse slit below the posterior hypopharynx.
- return 1-.77*smooth((z+53)/3)*smooth((-43-z)/3);
+ // The upper esophagus stays flattened below the closed inlet, then opens out.
+ return 1-.77*smooth((z+56)/6);
 }
 
-const lowerPharynx=p(0,-1,-34), esophagealInlet=p(0,-7.3,-47);
-function hypopharyngealScale(z){
- // The mucosal walls come together behind the cricoid, over the inlet.
- const pharyngealWidth=.56+.44*smooth((z+41)/6);
- const inletNarrowing=.44+.56*smooth((z+46.7)/3.2);
- return pharyngealWidth*inletNarrowing;
-}
-// Shallow lateral extensions of the same hypopharyngeal cavity. These are
-// surface landmarks; only the posterior hypopharynx continues to the inlet.
-export const piriformRecesses=[-1,1].map(side=>({
- id:side<0?'rightPiriform':'leftPiriform',
- points:[p(side*3.3,-2.5,-33),p(side*4.0,-3.4,-38.1),p(side*2.75,-4.6,-40.0)],
- radius:1.38,endRadius:.48,
-}));
+// The hypopharynx and larynx between z=-21 and z=-47 are replaced by the
+// fine laryngopharynx model (laryngopharynx.mjs). These centerlines are the
+// scope routes through it: over the postcricoid mucosa to the closed inlet,
+// or through the glottis.
+const lowerPharynx=p(0,-1.2,-32.5), esophagealInlet=p(0,-5.3,-41.5);
 
 export const segments={
  oral:{label:{en:'Oral cavity',ja:'口腔'},r:5.2,points:[p(0,0,8),p(0,0,0),p(0,-1,-10),p(0,-2,-18)],next:['pharynx']},
  pharynx:{label:{en:'Pharynx (synthetic)',ja:'咽頭（合成）'},r:5.8,points:[p(0,-2,-18),p(0,-2,-26),lowerPharynx],next:['larynx','hypopharynx']},
- hypopharynx:{label:{en:'Hypopharynx',ja:'下咽頭'},r:3.15,yScale:hypopharyngealScale,points:[lowerPharynx,p(0,-4.1,-37.4),
-  p(0,-7.65,-41),p(0,-8.05,-44.6),esophagealInlet],next:['esophagus']},
- esophagus:{label:{en:'Esophagus',ja:'食道'},r:3.2,yScale:esophagealInletScale,points:[esophagealInlet,p(-1,-8,-62),p(0,-10,-96),p(0,-13,-133),p(2,-13,-153)],next:['cardia']},
+ hypopharynx:{label:{en:'Hypopharynx',ja:'下咽頭'},r:3.15,points:[lowerPharynx,p(0,-4.4,-35.6),
+  p(0,-4.8,-37.6),esophagealInlet],next:['esophagus']},
+ esophagus:{label:{en:'Esophagus',ja:'食道'},r:3.2,yScale:esophagealInletScale,points:[esophagealInlet,p(0,-6,-47),p(0,-6.8,-55),p(-1,-8,-62),p(0,-10,-96),p(0,-13,-133),p(2,-13,-153)],next:['cardia']},
  cardia:{label:{en:'Cardia',ja:'噴門'},r:4.5,points:[p(2,-13,-153),p(4,-11,-160),p(8,-8,-167)],next:['stomach']},
  stomach:{label:{en:'Stomach (synthetic)',ja:'胃（合成）'},r:10.5,points:[p(8,-8,-167),p(15,-3,-171),p(15,-10,-179),p(9,-15,-190),p(2,-14,-198),p(-4,-8,-203)],next:['pylorus']},
  pylorus:{label:{en:'Pylorus',ja:'幽門'},r:2.8,points:[p(-4,-8,-203),p(-8,-8,-206),p(-11,-10,-210)],next:['duodenum']},
  duodenum:{label:{en:'Duodenal bulb / descending part',ja:'十二指腸球部・下行部'},r:3.6,points:[p(-11,-10,-210),p(-16,-11,-214),p(-16,-16,-223),p(-12,-22,-230)],next:[]},
- larynx:{label:{en:'Larynx and glottis',ja:'喉頭・声門'},r:3.4,points:[p(0,-1,-34),p(0,3,-39),p(0,4,-47)],next:['trachea']},
- trachea:{label:{en:'Trachea',ja:'気管'},r:4.8,ring:true,points:[p(0,4,-47),p(0,4,-62),p(0,3,-79),p(0,2,-96)],next:['rightMain','leftMain']},
+ larynx:{label:{en:'Larynx and glottis',ja:'喉頭・声門'},r:3.4,points:[lowerPharynx,p(0,.3,-37.6),p(0,.8,-43)],next:['trachea']},
+ trachea:{label:{en:'Trachea',ja:'気管'},r:4.8,ring:true,points:[p(0,.8,-43),p(0,1.6,-50),p(0,3,-65),p(0,3,-79),p(0,2,-96)],next:['rightMain','leftMain']},
  rightMain:{label:{en:'Right main bronchus',ja:'右主気管支'},r:3.7,ring:true,points:[p(0,2,-96),p(-5,1,-104),p(-11,0,-113)],next:['rUpper','bronchusIntermedius']},
  leftMain:{label:{en:'Left main bronchus',ja:'左主気管支'},r:3.4,ring:true,points:[p(0,2,-96),p(5,2,-105),p(12,1,-117)],next:['lUpper','lLower']},
  rUpper:{label:{en:'Right upper lobar bronchus',ja:'右上葉気管支'},r:2.5,points:[p(-11,0,-113),p(-14,5,-117),p(-17,8,-120)],next:['RB1','RB2','RB3']},

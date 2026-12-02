@@ -175,6 +175,33 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.request(sensor, token=pc)[1]["yaw"], 6)
         self.assertEqual(self.request(view, token=probe)[1]["segment"], "leftMain")
 
+    def test_the_phone_receives_the_desktop_branch_preview(self):
+        session = self.create()
+        probe = self.pair(session)
+        view = f"/api/web/state?sid={session['sid']}"
+        state = {"segment": "pharynx", "u": .95, "bendX": 0, "bendY": 30,
+                 "roll": 180, "depth": 40, "branchTarget": "esophagus"}
+        self.assertEqual(self.request(view, "POST", session["pc_token"], state)[0], 200)
+        self.assertEqual(self.request(view, token=probe)[1]["branchTarget"], "esophagus")
+        self.assertEqual(self.request(view, "POST", session["pc_token"],
+                                      {**state, "branchTarget": None})[0], 200)
+        self.assertIsNone(self.request(view, token=probe)[1]["branchTarget"])
+
+    def test_phone_steering_resume_and_desktop_takeover_are_relayed(self):
+        session = self.create()
+        probe = self.pair(session)
+        sid, pc = session["sid"], session["pc_token"]
+        sensor, view = f"/api/web/sensor?sid={sid}", f"/api/web/state?sid={sid}"
+        state = {"segment": "oral", "u": .03, "bendX": 2, "bendY": 3, "roll": 4, "depth": 0}
+        self.assertEqual(self.request(view, "POST", pc, {**state, "pcSteeringEpoch": 12})[0], 200)
+        self.assertEqual(self.request(view, token=probe)[1]["pcSteeringEpoch"], 12)
+        pose = {"seq": 1, "yaw": 0, "pitch": 0, "roll": 0, "resumeSteeringEpoch": 12}
+        self.assertEqual(self.request(sensor, "POST", probe, {**pose, "resumeSteeringEpoch": True})[0], 400)
+        self.assertEqual(self.request(sensor, "POST", probe, pose)[0], 200)
+        self.assertEqual(self.request(sensor, token=pc)[1]["resumeSteeringEpoch"], 12)
+        self.request(sensor, "POST", probe, {**pose, "seq": 2, "resumeSteeringEpoch": 0})
+        self.assertNotIn("resumeSteeringEpoch", self.request(sensor, token=pc)[1])
+
     def test_calibration_rejects_old_samples_and_new_qr_replaces_old_probe(self):
         session = self.create()
         probe = self.pair(session)

@@ -292,7 +292,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if not item:
                         return self.json(403, {"error": "Invalid session"})
                     seq, zero_seq = data.get("seq"), data.get("zero_seq", 0)
+                    resume_epoch = data.get("resumeSteeringEpoch", 0)
                     if (type(seq) is not int or seq < 0 or type(zero_seq) is not int
+                            or type(resume_epoch) is not int or not 0 <= resume_epoch <= 2**53 - 1
                             or not all(finite(data.get(k)) and abs(data[k]) <= 360 for k in ("yaw", "pitch", "roll"))):
                         raise ValueError("Invalid sensor packet")
                     if zero_seq != item["zero_seq"] or seq <= item["client_seq"]:
@@ -301,6 +303,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     item["sensor_at"] = time.monotonic()
                     item["sensor_seq"] += 1
                     item["sensor"] = {"seq": item["sensor_seq"], **{k: data[k] for k in ("yaw", "pitch", "roll")}}
+                    if resume_epoch:
+                        item["sensor"]["resumeSteeringEpoch"] = resume_epoch
                     return self.json(200, {"ok": True, "zero_seq": item["zero_seq"]})
                 if parsed.path == "/api/web/drag":
                     data, item = self.body(), self.authenticated(query, "probe")
@@ -331,11 +335,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     drag_epoch = data.get("phoneDragEpoch", 0)
                     if type(drag_epoch) is not int or not 0 <= drag_epoch <= 2**53 - 1:
                         raise ValueError("Invalid phone drag epoch")
+                    steering_epoch = data.get("pcSteeringEpoch", 0)
+                    if type(steering_epoch) is not int or not 0 <= steering_epoch <= 2**53 - 1:
+                        raise ValueError("Invalid steering epoch")
+                    branch_target = data.get("branchTarget")
+                    if branch_target is not None and (type(branch_target) is not str or branch_target not in ALLOWED_SEGMENTS):
+                        raise ValueError("Invalid branch target")
                     if drag_epoch != item["state"].get("phoneDragEpoch", 0):
                         item["phone_drags"].clear()
                     item["state"] = {k: data[k] for k in ("segment", "u", "bendX", "bendY", "roll", "depth")}
                     item["state"]["breathingMs"] = breathing_ms
                     item["state"]["phoneDragEpoch"] = drag_epoch
+                    item["state"]["pcSteeringEpoch"] = steering_epoch
+                    item["state"]["branchTarget"] = branch_target
                     item["state_at"] = time.monotonic()
                     return self.json(200, {"ok": True})
         except (ValueError, json.JSONDecodeError) as exc:

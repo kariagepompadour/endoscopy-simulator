@@ -33,14 +33,24 @@ from the QR dialog; the PC must approve the matching six-digit code.
 - isolated QR sessions, explicit PC approval, reconnect-safe server sequence;
 - mirrored simulation state on PC and phone;
 - centralized Japanese/English strings;
-- GastroHUN 22-code observation scaffold and airway observation log;
+- GastroHUN 22-site gastric reference and airway observation log;
 - training targets for the duodenum and five segmental bronchi, with
   wrong-lumen entry counts and non-blocking warnings;
 - standard-library Python server and automated relay/security tests.
 
-Air/suction buttons are intentionally visual placeholders. Disease, peristalsis,
+Air and suction controls are disabled pending implementation. Disease, peristalsis,
 true insufflation, J-turn mechanics and validated collision response are
 outside the current simulation.
+
+## Related tools
+
+These tools share some of this simulator's goals. They are not affiliated with this project; please check each provider for current content and availability.
+
+| Name | Type | Overview | How this simulator differs |
+|---|---|---|---|
+| [GI Mentor / BRONCH Mentor (Surgical Science)](https://surgicalscience.com/simulators/gi-mentor) | Commercial hardware simulators | Hands-on practice of upper/lower GI endoscopy and bronchoscopy with real scopes and virtual patient cases | Focused on procedural and tactile skills. This simulator runs in a browser without dedicated hardware and focuses on anatomy and the relationship between tip position and viewing direction |
+| [3D Slicer "Endoscopy" module](https://slicer.readthedocs.io/en/5.6/user_guide/modules/endoscopy.html) | Free, open-source medical imaging software | Flies a camera along a user-defined path and shows first-person and third-person views side by side | A research and analysis tool for your own image data. This simulator is a ready-to-open teaching aid with no installation or setup |
+| [BronchPilot ANATOMY](https://apps.apple.com/us/app/bronchpilot-anatomy/id717082999) | iPad app (free) | Navigate airway segments with an external 3D map, toggleable labels and correlated real CT images | Airway only. This simulator also covers the pharyngeal fork between the digestive tract and the airway |
 
 ## Data and licensing
 

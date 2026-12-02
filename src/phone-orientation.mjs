@@ -21,3 +21,8 @@ export function relativePhonePose(neutral, current) {
     roll: Math.atan2(-dot(2,0),dot(2,2))*toDegrees,
   };
 }
+
+export function canApplyPhonePose(sensor, {appliedSeq, zeroPending, zeroSeq = 0, pcSteeringEpoch}) {
+  return sensor.sensor_active && sensor.seq !== appliedSeq && !zeroPending && sensor.zero_seq >= zeroSeq &&
+    (!pcSteeringEpoch || sensor.resumeSteeringEpoch === pcSteeringEpoch);
+}

@@ -5,11 +5,22 @@ export function initialPosition() {
   return {segment: 'oral', u: START_U, history: [], depth: 0};
 }
 
-export function selectBranch(segment, choices, bendX, bendY) {
-  if (choices.length === 1) return choices[0];
-  if (segment === 'pharynx') return bendY > 8 ? 'larynx' : 'esophagus';
-  const slot = Math.floor((bendX + 60) / 120 * choices.length);
-  return choices[Math.max(0, Math.min(choices.length - 1, slot))];
+export function selectBranch(openings, aspect, verticalFov, training) {
+  const projectionScale = Math.tan(verticalFov * Math.PI / 360);
+  const ranked = [...openings].map(([id, point]) => ({
+    id,
+    angle: Math.atan(Math.hypot(point.x * aspect, point.y) * projectionScale) * 180 / Math.PI,
+  })).sort((a, b) => a.angle - b.angle);
+  const [nearest, other] = ranked;
+  if (!nearest || (training && (nearest.angle > 24 || (other && other.angle - nearest.angle < 2)))) {
+    return null;
+  }
+  return nearest.id;
+}
+
+export function wrapRoll(angle) {
+  if (angle >= -180 && angle <= 180) return angle;
+  return ((angle + 180) % 360 + 360) % 360 - 180;
 }
 
 export function moveAlongRoute(position, distance, lengths, nextIds, chooseNext) {
@@ -22,7 +33,8 @@ export function moveAlongRoute(position, distance, lengths, nextIds, chooseNext)
   while (remaining > 0) {
     const choices = nextIds(segment);
     const boundary = forward ? (choices.length ? 1 : TERMINAL_U) : (history.length ? 0 : START_U);
-    const toBoundary = Math.abs(boundary - u) * lengths[segment];
+    const start = u;
+    const toBoundary = Math.abs(boundary - start) * lengths[segment];
     const used = Math.min(remaining, toBoundary);
     const end = used === toBoundary ? boundary : u + (forward ? used : -used) / lengths[segment];
     spans.push({segment, from: u, to: end});
@@ -31,7 +43,8 @@ export function moveAlongRoute(position, distance, lengths, nextIds, chooseNext)
     if (used < toBoundary) break;
 
     if (forward && choices.length) {
-      const selected = chooseNext(segment, choices);
+      const selected = choices.length === 1 ? choices[0] : chooseNext(segment, choices, start);
+      if (!selected) break;
       history.push(segment);
       segment = selected;
       u = 0;

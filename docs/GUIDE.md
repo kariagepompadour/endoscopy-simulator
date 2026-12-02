@@ -5,10 +5,10 @@
    to insert or withdraw. The insertion display measures distance from the oral
    start in synthetic model units.
 3. Use arrow keys, sliders, or a paired phone to steer. Q/E rotates the shaft.
-4. At the pharynx, upward steering selects the laryngeal route; a neutral/down
-   direction selects the esophagus. Later airway forks use lateral steering.
-   With **Anatomy labels** enabled, the fork message previews the branch
-   selected by your current steering.
+   The steering directions follow the view as the shaft rotates.
+4. At a fork, aim the desired opening toward the center of the view.
+   **Anatomy labels** previews the selected opening. Training pauses
+   forward movement when the aim is outside the center area or ambiguous.
 5. Use **Reset neutral pose** whenever the phone is moved to a new holding pose.
 6. Free exploration permits either lumen. Entering the larynx displays an
    upper-GI orientation cue and you can keep advancing or withdraw.
@@ -24,12 +24,16 @@ Open **Connect phone** on the PC, scan the QR code, and compare the six-digit
 code before approving. The phone mirrors the PC view after approval. On the
 phone, use **Enable motion control** and move it slightly to establish a
 neutral pose. If motion data stops arriving, continue using the PC controls.
-Fresh data resumes within the current pairing. If the phone asks for a new
+If the phone asks for a new
 QR code, reopen the pairing dialog and use **Disconnect phone and create a
 new QR code** when that button is shown.
 
 After pairing, swipe up on the phone's scope view to advance and down to
 withdraw. Stop moving your finger to hold position.
+Using the PC sliders or steering keys (arrows or Q/E) switches steering to
+the PC. The phone can still advance and withdraw by swiping. To switch back,
+hold the phone in a neutral pose and tap **Reset neutral pose and resume tilt**
+on the phone.
 
 On a wide PC screen, the controls are to the left of the view. On narrow
 screens, the view comes first and the controls follow below it.
@@ -37,15 +41,14 @@ The **Overview** panel shows the synthetic model alongside the endoscope.
 The yellow dot marks the tip, the arrow shows its viewing direction, and
 the light blue line shows the upper-GI route. Drag the overview to rotate
 it independently of the endoscope. Under **Surrounding structures**, use the
-checkboxes to show schematic lungs, heart, liver, and body surface individually.
+checkboxes to show schematic lungs, heart, liver, diaphragm, and body surface individually.
 The **Overview** button toggles the panel.
 Use **Anatomy labels** at the top of the controls or beneath the phone view to
 toggle the current location and labels in the view. In the digestive route,
 the dot marks a nearby visible opening such as the cardia or pylorus, or the
-local wall when the next opening is out of view. Green checklist entries were encountered
-by the prototype's position rule; they are not evidence of adequate clinical
-inspection. The 22-site labels follow GastroHUN codes, while view direction,
-adequacy and retroflex mechanics are not yet validated.
+local wall when the next opening is out of view. The GastroHUN list is a
+22-site gastric reference. Entries that require retroflexion are marked
+unavailable for observation in this model.
 
 A right phone tilt aims the tip right, so existing landmarks move left in the
 image. Axial rotation is a separate input. Reset the neutral pose after

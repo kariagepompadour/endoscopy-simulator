@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {initialPosition, moveAlongRoute, selectBranch} from '../src/navigation.mjs';
+import {initialPosition, moveAlongRoute, selectBranch, wrapRoll} from '../src/navigation.mjs';
 
 const lengths = {oral: 20, pharynx: 10, airway: 5, digestive: 30};
 const next = {oral: ['pharynx'], pharynx: ['airway', 'digestive'], airway: [], digestive: []};
@@ -9,12 +9,42 @@ const travel = (position, distance, branch = 'airway') => moveAlongRoute(
 );
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
 
-test('branch choice uses the vertical threshold at the pharynx and lateral slots in the airway', () => {
-  const pharynx = ['esophagus', 'larynx'];
-  assert.equal(selectBranch('pharynx', pharynx, 60, 8), 'esophagus');
-  assert.equal(selectBranch('pharynx', pharynx, -60, 9), 'larynx');
-  const rightUpper = ['RB1', 'RB2', 'RB3'];
-  assert.deepEqual([-60, 0, 60].map(x => selectBranch('rUpper', rightUpper, x, 60)), rightUpper);
+test('the nearest visible opening is ranked by angle in a wide viewport', () => {
+  const openings = new Map([['horizontal', {x: .24, y: 0}], ['vertical', {x: 0, y: .3}]]);
+  assert.equal(selectBranch(openings, 1, 96, false), 'horizontal');
+  assert.equal(selectBranch(openings, 1.6, 96, false), 'vertical');
+  assert.equal(selectBranch(new Map(), 1, 96, false), null);
+});
+
+test('training withholds a branch when the aim is off-center or ambiguous', () => {
+  const choose = (points, training = true) => selectBranch(Object.entries(points), 1, 96, training);
+  assert.equal(choose({larynx: {x: 0, y: .15}, esophagus: {x: .5, y: 0}}), 'larynx');
+  assert.equal(choose({larynx: {x: 0, y: .52}}), null);
+  assert.equal(choose({larynx: {x: 0, y: .52}}, false), 'larynx');
+  assert.equal(choose({larynx: {x: 0, y: .1}, esophagus: {x: .11, y: 0}}), null);
+});
+
+test('a fork can hold forward travel until the next aim selects an opening', () => {
+  const before = {segment: 'pharynx', history: ['oral'], u: .9, depth: 28.4};
+  const stopped = moveAlongRoute(before, 4, lengths, id => next[id], (segment, choices, start) => {
+    assert.equal(segment, 'pharynx');
+    assert.deepEqual(choices, ['airway', 'digestive']);
+    assert.equal(start, before.u);
+    return null;
+  });
+  assert.equal(stopped.segment, 'pharynx');
+  assert.equal(stopped.u, 1);
+  close(stopped.depth, 29.4);
+  assert.deepEqual(stopped.history, before.history);
+  assert.equal(travel(stopped, -.5).u, .95);
+  assert.equal(travel(stopped, .5, 'digestive').segment, 'digestive');
+});
+
+test('shaft rotation stays aligned with the slider across either end', () => {
+  assert.equal(wrapRoll(180), 180);
+  assert.equal(wrapRoll(-180), -180);
+  assert.equal(wrapRoll(184), -176);
+  assert.equal(wrapRoll(-184), 176);
 });
 
 test('one input preserves its distance and reports the spans across unequal segments', () => {

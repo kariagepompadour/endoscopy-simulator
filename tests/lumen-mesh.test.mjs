@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildLumenMesh, LUMEN_GRID_STEP} from '../src/lumen-mesh.mjs';
-import {segments} from '../src/anatomy.js';
+import {esophagealInletScale, piriformRecesses, segments} from '../src/anatomy.js';
 import {descendants} from '../src/learning.mjs';
 import {breathingDisplacement, breathingOpening, laryngealTissue, vocalEdgeTint} from '../src/larynx.mjs';
 
@@ -54,9 +54,29 @@ test('the prototype centerline graph forms one closed wall through the junctions
     group: airway.has(id) ? 'airway' : digestive.has(id) ? 'digestive' : 'shared',
     points: segment.points,
     radius: segment.r,
+    yScale: segment.yScale,
   }));
+  paths.push(...piriformRecesses);
   const tissue = {z:-40, sample:(x,y,z)=>laryngealTissue(x,y-3.1,-z-40)};
   assert.equal(inspect(buildLumenMesh(paths, LUMEN_GRID_STEP, tissue)), 1);
+});
+
+test('the esophageal inlet is a transverse slit that opens out down the route', () => {
+  const mesh = buildLumenMesh([{
+    points: [[0, 0, -37], [0, 0, -51]], radius: 3.2, yScale: esophagealInletScale,
+  }]);
+  const widthsAt = z => {
+    const widths = [0, 0];
+    for (let i = 0; i < mesh.vertices.length; i += 3) {
+      if (Math.abs(mesh.vertices[i + 2] - z) >= .3) continue;
+      for (const axis of [0, 1]) widths[axis] = Math.max(widths[axis], Math.abs(mesh.vertices[i + axis]));
+    }
+    return widths;
+  };
+  const [slitWidth, slitHeight] = widthsAt(-41);
+  const [tubeWidth, tubeHeight] = widthsAt(-49);
+  assert.ok(slitWidth > 2.9 && slitHeight > .45 && slitHeight < 1);
+  assert.ok(tubeWidth > 2.9 && tubeHeight > 2.9);
 });
 
 test('the laryngeal folds narrow the open airway without closing the center path', () => {

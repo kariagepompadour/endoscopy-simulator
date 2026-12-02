@@ -2,6 +2,22 @@
 
 ## Executed 2026-12-02
 
+- In Chromium, checked the transverse esophageal inlet and both piriform
+  recess labels, advanced through the esophagus to the duodenum, and toggled
+  the diaphragm in the overview. The gastric reference still showed 22
+  sites after navigation, with the three retroflexed sites marked unavailable.
+- Checked 21 synthetic junction exits at four roll angles using the model's
+  mesh and branch selection. All exits were reachable in the tested conditions.
+  At ±90° roll, the right upper lobe could be selected just before the junction
+  and continued into once selected.
+- Matched the codes in two local Chromium tabs, switched steering to PC with
+  an arrow key, and confirmed both insertion and withdrawal from the phone
+  view while PC steering stayed active. Verified the test for a fresh resume
+  request and its relay. Physical tilt input still needs on-device verification.
+- Loaded built-in CT case 4, moved 5 mm, and checked the route introduction in
+  both languages. Confirmed that the air and suction controls are disabled.
+  The full suites passed 29 JavaScript and 26 Python tests.
+
 - Reproduced the jagged black patch near the left main bronchus at 101.6
   model units of insertion and 42° vertical bend. The patch was absent after
   rebuilding the partition. Visually checked the main, lobar and segmental
@@ -103,7 +119,7 @@
 ## Not yet validated
 
 - No specialist has validated anatomy, dimensions, branch angles, mucosal
-  appearance, the 22-site scoring rule, or procedural fidelity.
+  appearance, or procedural fidelity.
 - Real-device visual/sensor QA on iPhone, Android, Safari, Chrome, Edge, Mac and
   Windows is pending. Motion sensors require an HTTPS deployment or local TLS setup.
 - Three.js and QR are CDN dependencies; offline behavior is not supported.
@@ -119,3 +135,29 @@ topology checks, scale, coordinate registration, manual additions and reviewer
 sign-off. Derived and hand-authored surfaces must remain distinguishable in a
 machine-readable manifest.
 
+## Future work
+
+- **Hypopharynx and esophageal inlet.** Compare the transverse inlet and
+  paired piriform recesses with multiple endoscopic views and specialist
+  review. Check epiglottic and arytenoid shape, fork appearance, and opening
+  during swallowing separately. [Normal hypopharynx, Figure 1A–B](https://pmc.ncbi.nlm.nih.gov/articles/PMC6247097/pdf/#page=3) ·
+  [Esophageal inlet views, Figures 2.7 and 2.9](https://smasti.co.in/wp-content/uploads/2023/12/Endoscopy-Of-The-Upper-GI-Tract.pdf#page=42)
+- **Synthetic overview and bronchi.** Cross-check the esophagus, stomach,
+  liver and diaphragm positions and the directions of the segmental bronchi
+  against cross-sections and external views. Review image orientation
+  conventions and which anatomical variants to cover. [Thoracoabdominal atlas plate](https://www.anatomyatlases.org/atlasofanatomy/plate35/01thorabcavopenf.shtml) ·
+  [Bronchial schematic and endoscopic views](https://bronchoscopy.org/resources/synopses-and-teaching-aids.pdf#page=28)
+- **Gastric observation scoring.** Map the surface in the scope's view to
+  the corresponding gastric site. Validate wall orientation and criteria
+  for retroflexed views before reintroducing scoring.
+- **CT airway mode.** Review where to show the test diameter. Confirm route
+  sides and endpoints against CT coordinates and specialist review. Compare
+  surface smoothing methods that preserve the lumen and existing paths.
+- **Device controls.** Check vertical swipes, scrolling, address-bar resizing,
+  recovery after lock or reconnection, and the steering handoff on iPhone
+  Safari and Android Chrome. Measure latency and discarded input before
+  considering feedback or a phone insertion readout. Compare trackpad
+  inertia on a Mac with mouse-wheel movement.
+- **Air, suction, and class preparation.** Revisit the disabled controls
+  when their behavior is implemented. For classes using the Render demo,
+  open it ahead of time to confirm startup and phone pairing.

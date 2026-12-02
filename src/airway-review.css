@@ -45,3 +45,4 @@
   .review-views{grid-template-columns:1fr;gap:8px}
   .review-screen{height:clamp(205px,35vh,340px)}
 }
+.review-intro{max-width:65ch;margin:4px 0 0;color:var(--muted);font-size:.9rem}

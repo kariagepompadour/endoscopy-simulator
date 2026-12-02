@@ -49,6 +49,7 @@
             <label class="context-lungs"><input type="checkbox" value="lungs"><span data-i18n="contextLungs"></span></label>
             <label class="context-heart"><input type="checkbox" value="heart"><span data-i18n="contextHeart"></span></label>
             <label class="context-liver"><input type="checkbox" value="liver"><span data-i18n="contextLiver"></span></label>
+            <label class="context-diaphragm"><input type="checkbox" value="diaphragm"><span data-i18n="contextDiaphragm"></span></label>
             <label class="context-body"><input type="checkbox" value="body"><span data-i18n="contextBody"></span></label>
           </fieldset>
         </section>
@@ -61,7 +62,7 @@
           <div class="control-grid">
             <button id="advance" aria-keyshortcuts="W"><span data-i18n="advance"></span> <span class="key-hint" aria-hidden="true">(<kbd>W</kbd>)</span></button>
             <button id="withdraw" aria-keyshortcuts="S"><span data-i18n="withdraw"></span> <span class="key-hint" aria-hidden="true">(<kbd>S</kbd>)</span></button>
-            <button id="air" data-i18n="air"></button><button id="suction" data-i18n="suction"></button>
+            <button id="air" type="button" data-i18n="air" disabled></button><button id="suction" type="button" data-i18n="suction" disabled></button>
           </div>
           <label><span><span data-i18n="steerX"></span> <span class="key-hint" aria-hidden="true">(<kbd>←</kbd>/<kbd>→</kbd>)</span></span><input id="steerX" type="range" min="-60" max="60" value="0" aria-keyshortcuts="ArrowLeft ArrowRight"></label>
           <label><span><span data-i18n="steerY"></span> <span class="key-hint" aria-hidden="true">(<kbd>↑</kbd>/<kbd>↓</kbd>)</span></span><input id="steerY" type="range" min="-60" max="60" value="0" aria-keyshortcuts="ArrowUp ArrowDown"></label>
@@ -75,8 +76,11 @@
             <label><span data-i18n="trainingTarget"></span><select id="trainingTarget"></select></label>
             <p id="trainingResult" role="status"></p>
           </div>
-          <div class="progress"><i id="progressBar"></i></div><div id="progressText">0 / 22</div>
-          <details open><summary data-i18n="gastric22"></summary><ol id="gastricList" class="checklist"></ol></details>
+          <details open>
+            <summary data-i18n="gastric22"></summary>
+            <small data-i18n="gastricReference"></small>
+            <ol id="gastricList" class="checklist"></ol>
+          </details>
           <details><summary data-i18n="bronchialLog"></summary><ol id="airwayList" class="checklist"></ol></details>
         </section>
         <section class="panel caveat"><h2 data-i18n="limitations"></h2><p data-i18n="disclaimer"></p><p data-i18n="synthetic"></p></section>
@@ -146,7 +150,7 @@
       <div id="phoneBranch" hidden></div>
     </div>
     <button id="phoneAnatomyNames" class="anatomy-toggle" type="button" aria-pressed="true" aria-controls="phoneLocation phoneBranch phoneScopeLabels" data-i18n="anatomyLabels"></button>
-    <button id="sensorStart" data-i18n="sensorStart"></button><button id="phoneCalibrate" data-i18n="calibrate"></button>
+    <button id="sensorStart" data-i18n="sensorStart"></button><button id="phoneCalibrate" data-i18n="calibrate" disabled></button>
     <p data-i18n="phoneHelp"></p><div id="phoneTelemetry">—</div>
   </section>
   <script type="module" src="/src/help-dialog.mjs"></script>

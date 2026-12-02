@@ -59,11 +59,11 @@ export function fitOverviewCamera(camera, bounds, aspect, yaw, pitch) {
 function createContextLayers(three) {
   // Synthetic coordinates use +X for patient left, +Y anterior, +Z superior.
   const layers = {};
-  function layer(id, color, opacity, order) {
+  function layer(id, color, opacity, order, side = three.FrontSide) {
     const object = new three.Group();
     object.visible = false;
     const material = new three.MeshStandardMaterial({
-      color, opacity, transparent: true, depthWrite: false, roughness: .86,
+      color, opacity, transparent: true, depthWrite: false, roughness: .86, side,
     });
     layers[id] = object;
     return geometry => {
@@ -76,14 +76,18 @@ function createContextLayers(three) {
 
   const lung = layer('lungs', 0x96a4d1, .29, -1);
   for (const side of [-1, 1]) {
+    const dome=diaphragmDome(side);
     const geometry = new three.SphereGeometry(1, 40, 28);
     const positions = geometry.getAttribute('position');
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
       const width = (side === 1 ? 18 : 20) * (1 - .25*z);
       const shift = side === 1 ? 3 * (1 - z*z) : 0;
-      positions.setXYZ(i, side*(28 + 3.5*z + shift) + width*x,
-        -8 + 17*y*(1 - .13*z), -106 + 52*z);
+      const px=side*(28 + 3.5*z + shift) + width*x;
+      const py=-7+21*y*(1-.13*z);
+      const rim=Math.hypot((px-dome.x)/dome.width,(py-dome.y)/dome.depth);
+      const floor=dome.z+dome.height*Math.sqrt(Math.max(0,1-rim*rim));
+      positions.setXYZ(i,px,py,Math.max(-106+52*z,floor+.4));
     }
     geometry.computeVertexNormals();
     lung(geometry);
@@ -95,15 +99,26 @@ function createContextLayers(three) {
 
   const liver = layer('liver', 0xd89769, .45, -1);
   liver(new three.SphereGeometry(1, 36, 26).scale(25, 17, 11).rotateY(.20))
-    .position.set(-23, 5, -149);
+    .position.set(-23, 5, -174);
 
-  const silhouette = [[0,-207],[34,-207],[44,-195],[48,-165],[49,-131],[52,-96],
+  const diaphragm=layer('diaphragm',0xd9a8be,.36,-1,three.DoubleSide);
+  for (const side of [-1,1]){
+    const {x,y,z,width,depth,height}=diaphragmDome(side);
+    diaphragm(new three.SphereGeometry(1,40,14,0,Math.PI*2,0,Math.PI/2)
+      .rotateX(Math.PI/2).scale(width,depth,height)).position.set(x,y,z);
+  }
+
+  const silhouette = [[0,-255],[34,-255],[44,-242],[47,-212],[49,-165],[49,-131],[52,-96],
     [56,-73],[54,-57],[43,-49],[19,-41],[15,-31],[16,-24],[22,-13],
     [26,0],[27,15],[21,28],[10,35],[0,37]];
   layer('body', 0xaabed9, .15, -2)(new three.LatheGeometry(
     silhouette.map(([radius, z]) => new three.Vector2(radius, z)), 64).rotateX(Math.PI/2).scale(1,.63,1));
 
   return layers;
+}
+
+function diaphragmDome(side) {
+  return {x:side*24,y:-1,z:side<0?-162:-166,width:25,depth:26,height:side<0?15:14};
 }
 
 export class ScopeOverview {

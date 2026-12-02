@@ -8,11 +8,12 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   const fieldLimit = Math.max(3 * step, partitionThickness + step);
   const padding = fieldLimit + step;
-  for (const {points, radius} of paths) {
+  for (const {points, radius, endRadius = radius} of paths) {
+    const maxRadius = Math.max(radius, endRadius);
     for (const point of points) {
       for (let axis = 0; axis < 3; axis++) {
-        min[axis] = Math.min(min[axis], point[axis] - radius - padding);
-        max[axis] = Math.max(max[axis], point[axis] + radius + padding);
+        min[axis] = Math.min(min[axis], point[axis] - maxRadius - padding);
+        max[axis] = Math.max(max[axis], point[axis] + maxRadius + padding);
       }
     }
   }
@@ -27,25 +28,31 @@ export function buildLumenMesh(paths, step = LUMEN_GRID_STEP, tissue) {
 
   // A capsule around each short centerline span contributes to a single
   // inside/outside field. The minimum removes all interior overlap surfaces.
-  for (const {points, radius, group = 'shared'} of paths) {
+  for (const {points, radius, endRadius = radius, yScale, group = 'shared'} of paths) {
     const field = fields[group];
-    const band = radius + fieldLimit;
+    const band = Math.max(radius, endRadius) + fieldLimit;
+    const radiusStep = (endRadius - radius) / (points.length - 1);
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i], delta = b.map((v, axis) => v - a[axis]);
-      const [dx, dy, dz] = delta, lengthSquared = dx * dx + dy * dy + dz * dz;
-      if (lengthSquared === 0) continue;
+      const [dx, dy, dz] = delta;
+      if (dx === 0 && dy === 0 && dz === 0) continue;
+      const startRadius = radius + (i - 1) * radiusStep;
       const low = a.map((v, axis) => Math.ceil((Math.min(v, b[axis]) - band - min[axis]) / step));
       const high = a.map((v, axis) => Math.floor((Math.max(v, b[axis]) + band - min[axis]) / step));
       for (let z = low[2]; z <= high[2]; z++) {
-        const pz = min[2] + z * step - a[2];
+        const worldZ = min[2] + z * step;
+        const pz = worldZ - a[2];
+        const yWeight = yScale ? 1 / yScale(worldZ) : 1;
+        const spanY = dy * yWeight;
+        const lengthSquared = dx * dx + spanY * spanY + dz * dz;
         for (let y = low[1]; y <= high[1]; y++) {
-          const py = min[1] + y * step - a[1];
+          const py = (min[1] + y * step - a[1]) * yWeight;
           for (let x = low[0]; x <= high[0]; x++) {
             const px = min[0] + x * step - a[0];
-            const t = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / lengthSquared));
-            const distance = Math.hypot(px - t * dx, py - t * dy, pz - t * dz);
+            const t = Math.max(0, Math.min(1, (px * dx + py * spanY + pz * dz) / lengthSquared));
+            const distance = Math.hypot(px - t * dx, py - t * spanY, pz - t * dz);
             const id = gridIndex(x, y, z);
-            field[id] = Math.min(field[id], distance - radius);
+            field[id] = Math.min(field[id], distance - (startRadius + radiusStep * t));
           }
         }
       }

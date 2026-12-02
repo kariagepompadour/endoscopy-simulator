@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {deviceRotation, relativePhonePose} from '../src/phone-orientation.mjs';
+import {canApplyPhonePose, deviceRotation, relativePhonePose} from '../src/phone-orientation.mjs';
+
+test('manual steering stays with the PC until the phone resumes the current takeover', () => {
+  const phone = {sensor_active: true, seq: 8, zero_seq: 2};
+  const desktop = {appliedSeq: 7, pcSteeringEpoch: 4, zeroSeq: 2};
+  assert.equal(canApplyPhonePose(phone, {...desktop, pcSteeringEpoch: 0}), true);
+  assert.equal(canApplyPhonePose(phone, desktop), false);
+  assert.equal(canApplyPhonePose({...phone, resumeSteeringEpoch: 3}, desktop), false);
+  const resume = {...phone, resumeSteeringEpoch: 4};
+  assert.equal(canApplyPhonePose(resume, desktop), true);
+  assert.equal(canApplyPhonePose(resume, {...desktop, appliedSeq: 8}), false);
+  assert.equal(canApplyPhonePose(resume, {...desktop, zeroPending: true}), false);
+  assert.equal(canApplyPhonePose(resume, {...desktop, zeroSeq: 3}), false);
+});
 
 function compose(first, second) {
   return first.map(row => second[0].map((_, column) =>

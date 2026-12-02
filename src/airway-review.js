@@ -6,6 +6,7 @@ import {addMucosalTexture} from './mucosa.mjs';
 const text = {
   ja: {
     home: '合成モデルに切り替える', title: '実CT気道モード',
+    intro: 'CTから作成した気道を、内視鏡像と外観を並べて見ながら、固定された候補経路に沿ってたどります。外観の白線が移動できる候補経路です。',
     caseTitle: '使用するデータ', loadBuiltin: '症例4を読み込む',
     load: 'ローカルファイルを開く', caseFiles: 'OBJとJSONを同時に選択',
     controls: '経路操作', diameter: '球形先端の試験直径', route: '経路', distance: '経路上の距離',
@@ -49,6 +50,7 @@ const text = {
   },
   en: {
     home: 'Switch to synthetic model', title: 'CT airway mode',
+    intro: 'Follow fixed paths through a CT-derived airway with the endoscopic and external views side by side. White lines in the overview mark the available paths.',
     caseTitle: 'Case data', loadBuiltin: 'Load case 4',
     load: 'Open local files', caseFiles: 'Choose the OBJ and JSON together',
     controls: 'Route controls', diameter: 'Test sphere diameter', route: 'Route', distance: 'Distance along route',
